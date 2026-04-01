@@ -5,8 +5,11 @@ Interactive demonstration of the credit scoring system.
 Run with: streamlit run streamlit_demo.py
 """
 import joblib
+import shap
 import streamlit as st
 import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -41,11 +44,12 @@ st.markdown("Interactive demo for credit risk assessment")
 
 @st.cache_resource
 def load_models():
-    """Load models once at app startup."""
+    """Load models once at app startup with SHAP support."""
     try:
         # Load from pickle files
         calibrated_model = joblib.load("clearscore_calibrated.pkl")
         encoders = joblib.load("clearscore_encoders.pkl")
+        lgbm_model = joblib.load("clearscore_lgbm.pkl")
         
         # Load feature list from parquet
         cal_data = pd.read_parquet("clearscore_X_cal.parquet")
@@ -56,10 +60,13 @@ def load_models():
         app.encoders = encoders
         app.required_features = required_features
         
-        return calibrated_model, encoders
+        # Build SHAP explainer from base LightGBM model
+        explainer = shap.TreeExplainer(lgbm_model)
+        
+        return calibrated_model, encoders, lgbm_model, explainer
     except Exception as e:
         st.error(f"❌ Error loading models: {e}")
-        return None, None
+        return None, None, None, None
 
 
 # =========================================================================
@@ -87,10 +94,10 @@ if page == "📊 Score Applicant":
     st.header("Score an Applicant")
     
     # Load models
-    calibrated_model, encoders = load_models()
+    calibrated_model, encoders, lgbm_model, explainer = load_models()
     
     if calibrated_model is None:
-        st.error("Models could not be loaded. Please ensure all .pkl files are present.")
+        st.error("Models could not be loaded.")
         st.stop()
     
     # Create tabs for different sections
@@ -333,6 +340,61 @@ if page == "📊 Score Applicant":
             # Show explanation
             st.markdown("**Decision Explanation**")
             st.info(explanation)
+            
+            # =========================================================================
+            # SHAP EXPLANATION
+            # =========================================================================
+            st.markdown("---")
+            st.subheader("🔍 Why This Score? (SHAP Explanation)")
+            
+            # Compute SHAP values for this applicant
+            shap_values = explainer.shap_values(X)
+            
+            # TreeExplainer on a binary classifier returns a list of 2 arrays
+            # Index 1 = SHAP values for class 1 (default)
+            if isinstance(shap_values, list):
+                sv = shap_values[1][0]   # shape: (n_features,)
+            else:
+                sv = shap_values[0]      # some versions return single array
+            
+            feature_names = X.columns.tolist()
+            
+            # Build a sorted DataFrame of SHAP values
+            shap_df = pd.DataFrame({
+                "feature": feature_names,
+                "shap_value": sv
+            })
+            shap_df["abs_shap"] = shap_df["shap_value"].abs()
+            shap_df = shap_df.sort_values("abs_shap", ascending=False).head(10)
+            shap_df = shap_df.sort_values("shap_value", ascending=True)  # for horizontal bar
+            
+            # Plot
+            fig, ax = plt.subplots(figsize=(8, 5))
+            
+            colors = ["#e74c3c" if v > 0 else "#2ecc71" for v in shap_df["shap_value"]]
+            
+            ax.barh(shap_df["feature"], shap_df["shap_value"], color=colors)
+            ax.axvline(0, color="black", linewidth=0.8, linestyle="--")
+            ax.set_xlabel("SHAP Value (impact on default probability)")
+            ax.set_title("Top 10 Features Driving This Decision")
+            ax.tick_params(axis="y", labelsize=9)
+            
+            # Annotate bars with values
+            for i, (val, name) in enumerate(zip(shap_df["shap_value"], shap_df["feature"])):
+                ax.text(
+                    val + (0.001 if val >= 0 else -0.001),
+                    i,
+                    f"{val:+.4f}",
+                    va="center",
+                    ha="left" if val >= 0 else "right",
+                    fontsize=8
+                )
+            
+            plt.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)  # prevent memory leak across reruns
+            
+            st.caption("🔴 Red bars push toward default risk. 🟢 Green bars push toward approval.")
             
             # Summary table
             st.markdown("**Applicant Summary**")

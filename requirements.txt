@@ -10,3 +10,5 @@ streamlit
 requests
 pydantic
 shap
+matplotlib
+seaborn
