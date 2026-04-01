@@ -1,0 +1,12 @@
+fastapi==0.104.1
+uvicorn==0.24.0
+pandas
+numpy
+scikit-learn
+joblib
+lightgbm
+pyarrow
+streamlit
+requests
+pydantic
+shap
