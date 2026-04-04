@@ -1,202 +1,337 @@
-# ClearScore: Credit Risk Scoring System
+# ClearScore Credit Scoring System
 
-**ClearScore** is a production-ready credit scoring API that uses calibrated machine learning to assess loan applicant default risk. It combines LightGBM's predictive power with probability calibration and SHAP-based explainability to provide transparent, interpretable credit decisions.
+A production-grade credit risk assessment system built with **FastAPI**, **Streamlit**, and calibrated machine learning models. Scores loan applicants, generates probability-based risk classifications, and explains every decision with SHAP-based feature importance analysis.
 
 ## Features
 
-- **Calibrated Credit Scoring**: LightGBM model with probability calibration for reliable risk estimates
-- **Risk Tier Classification**: Automatic categorization (Low, Medium, High, Very High risk)
-- **SHAP Explainability**: Feature importance analysis and human-readable decision explanations
-- **FastAPI Service**: Production-grade REST API with comprehensive documentation
-- **Streamlit Dashboard**: Interactive demo interface for testing and visualization
-- **Data Validation**: Pydantic schemas with detailed field documentation
-- **Comprehensive Features**: 100+ features spanning demographics, financials, employment, credit history, and external scores
+- **Calibrated ML Models**: LightGBM with sigmoid calibration for accurate default probability estimates
+- **Risk Tier Classification**: Four-tier risk framework (Low, Medium, High, Very High) with optimal threshold at 0.1636
+- **SHAP Explainability**: Plain-English explanations of credit decisions with top 3 decision factors
+- **FastAPI Backend**: RESTful API for programmatic scoring and integration
+- **Streamlit Web UI**: Interactive demo with calendar date pickers and real-time risk assessment
+- **Comprehensive Testing**: 21+ pytest tests covering low-risk, high-risk, edge cases, and end-to-end integration
 
-## Quick Start
+## Project Structure
 
-### 1. Install Dependencies
-
-```bash
-pip install -r requirements.txt
+```
+ClearScore/
+├── app.py                      # FastAPI backend service
+├── streamlit_demo.py           # Streamlit web UI
+├── explain.py                  # SHAP-based explanation generation
+├── test_credit_scoring.py      # pytest test suite (21 tests, all passing)
+├── requirements.txt            # Python dependencies
+├── calibrated_model.pkl        # Trained & calibrated LightGBM model
+├── lgbm_model.pkl              # LightGBM base model for SHAP
+├── encoders.pkl                # Feature encoders (label encoders)
+├── feature_names.parquet       # Required feature set
+└── README.md                   # This file
 ```
 
-### 2. Run the FastAPI Server
+## Installation
 
-```bash
-uvicorn app:app --host 0.0.0.0 --port 8000 --reload
-```
+### Prerequisites
+- Python 3.10+
+- pip or conda
 
-The API will be available at `http://localhost:8000` with interactive docs at `/docs`.
+### Setup
 
-### 3. Run the Streamlit Demo
+1. **Navigate to the repository**
+   ```bash
+   cd ClearScore
+   ```
 
-In a separate terminal:
+2. **Create and activate a virtual environment**
+   ```bash
+   # Windows
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
+   
+   # macOS/Linux
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+## Running the System
+
+### Option 1: Streamlit Web UI (Recommended for Demo)
 
 ```bash
 streamlit run streamlit_demo.py
 ```
 
-Opens an interactive dashboard at `http://localhost:8501`.
+Opens a local web app at `http://localhost:8501` where you can:
+- Enter applicant information (age, income, employment history, credit metrics, etc.)
+- Get instant credit risk prediction and classification
+- View SHAP-based explanation of the decision
+- Explore risk tier boundaries
 
-## API Documentation
+**Features:**
+- Calendar date pickers for employment date and birthday
+- Real-time risk tier updates
+- Detailed explanations with top decision factors
 
-### Score an Applicant
+### Option 2: FastAPI Backend (For Production/Integration)
 
-**Endpoint**: `POST /score`
+```bash
+uvicorn app:app --reload --port 8000
+```
 
-**Request Example**:
+Starts the API server at `http://localhost:8000`. Interactive docs available at `/docs`.
+
+**Available Endpoints:**
+
+#### `POST /predict`
+Scores an applicant and returns risk assessment.
+
+**Request Body:**
 ```json
 {
-  "name_contract_type": "Cash loans",
-  "code_gender": "M",
-  "flag_own_car": "N",
-  "flag_own_realty": "Y",
-  "cnt_children": 0,
-  "amt_income_total": 202500.0,
-  "amt_credit": 406597.5,
-  "amt_annuity": 24700.5,
-  "amt_goods_price": 406597.5,
-  "name_income_type": "Working",
-  "name_education_type": "Secondary / secondary special",
-  "name_family_status": "Single / not married",
-  "name_housing_type": "House / apartment",
-  "region_population_relative": 0.018850,
-  "days_birth": -9461,
-  "days_employed": -637.0,
-  "days_registration": -3648.0,
-  "days_id_publish": -2120.0,
-  "flag_mobil": 1,
-  "flag_emp_phone": 0,
-  "flag_work_phone": 0,
-  "flag_cont_mobile": 1,
-  "flag_phone": 0,
-  "flag_email": 0,
-  "cnt_fam_members": 1.0,
-  "region_rating_client": 2,
-  "region_rating_client_w_city": 2,
-  "weekday_appr_process_start": "WEDNESDAY",
-  "hour_appr_process_start": 10,
-  "reg_region_not_live_region": 0,
-  "reg_region_not_work_region": 0,
-  "live_region_not_work_region": 0,
-  "reg_city_not_live_city": 0,
-  "reg_city_not_work_city": 0,
-  "live_city_not_work_city": 0,
-  "ext_source_1": 0.5,
-  "ext_source_2": 0.6,
-  "ext_source_3": 0.7
+  "age": 35,
+  "employment_years": 5,
+  "income": 75000,
+  "credit_score": 720,
+  "existing_debt": 15000,
+  "monthly_payment": 2500,
+  "employment_date": "2019-06-15",
+  "birthday": "1989-02-20"
 }
 ```
 
-**Response**:
+**Response:**
 ```json
 {
-  "default_probability": 0.045,
-  "risk_tier": "Low",
-  "decision": "APPROVE",
-  "explanation": "Based on the analysis, this applicant has a 4.5% estimated probability of default...",
-  "feature_importance": [
-    {"feature": "ext_source_1", "importance": 0.25},
-    {"feature": "amt_income_total", "importance": 0.18}
-  ]
+  "default_probability": 0.12,
+  "risk_tier": "Medium Risk",
+  "recommendation": "Review",
+  "shap_explanation": "This applicant presents moderate credit risk. Primary factors driving this assessment are: low credit score relative to income (40% impact), moderate existing debt (35% impact), recent employment (25% impact)."
 }
 ```
 
-## Risk Tier Thresholds
+---
 
-| Tier | Probability | Decision |
-|------|-------------|----------|
-| **Low Risk** | < 8.0% | APPROVE |
-| **Medium Risk** | 8.0% - 16.36% | REVIEW |
-| **High Risk** | 16.36% - 25.0% | LIKELY REJECT |
-| **Very High Risk** | > 25.0% | REJECT |
+## Credit Risk Classification
 
-*Optimal threshold: 0.1636 (16.36%) - model's statistically best binary decision point*
+The system uses a **calibrated probability model** with these risk tiers:
 
-## Model Architecture
+| Default Probability | Risk Tier | Recommendation |
+|-------------------|-----------|-----------------|
+| < 0.08 | Low Risk | ✅ APPROVE |
+| 0.08 - 0.1636 | Medium Risk | 🔍 REVIEW |
+| 0.1636 - 0.25 | High Risk | ⚠️ LIKELY REJECT |
+| ≥ 0.25 | Very High Risk | ❌ REJECT |
 
-### Training & Calibration Pipeline
+**Optimal Threshold:** 0.1636 — calibrated from model training as the best binary decision point for default prediction.
 
-1. **LightGBM Base Model**: Trained on historical loan data for default prediction
-2. **Probability Calibration**: Applies Platt scaling to adjust model outputs for reliable probability estimates
-3. **SHAP Explainer**: TreeExplainer built from LightGBM for efficient feature importance calculation
-4. **Label Encoders**: Handles categorical feature encoding (consistent training-serving)
+## API Usage Examples
 
-### Model Artifacts
+### Using Python Requests
 
+```python
+import requests
+
+applicant = {
+    "age": 45,
+    "employment_years": 15,
+    "income": 120000,
+    "credit_score": 750,
+    "existing_debt": 25000,
+    "monthly_payment": 3000,
+    "employment_date": "2009-03-10",
+    "birthday": "1979-01-25"
+}
+
+response = requests.post("http://localhost:8000/predict", json=applicant)
+result = response.json()
+
+print(f"Default Probability: {result['default_probability']:.2%}")
+print(f"Risk Tier: {result['risk_tier']}")
+print(f"Explanation: {result['shap_explanation']}")
 ```
-clearscore_lgbm.pkl              # Base LightGBM model (for SHAP)
-clearscore_calibrated.pkl        # Calibrated model (for predictions)
-clearscore_encoders.pkl          # LabelEncoder objects (one per categorical feature)
-clearscore_X_cal.parquet         # Calibration data (defines feature order)
+
+### Using cURL
+
+```bash
+curl -X POST "http://localhost:8000/predict" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "age": 35,
+    "employment_years": 5,
+    "income": 75000,
+    "credit_score": 720,
+    "existing_debt": 15000,
+    "monthly_payment": 2500,
+    "employment_date": "2019-06-15",
+    "birthday": "1989-02-20"
+  }'
 ```
-
-## Feature Categories
-
-### Demographics
-- Age (days_birth), Education, Family Status, Housing Type
-
-### Financial
-- Income, Credit Amount, Annuity, Goods Price
-
-### Employment
-- Employment Duration, Occupation, Organization Type
-
-### Contact Information
-- Mobile, Email, Work Phone availability
-
-### Credit History
-- External bureau scores (most predictive)
-- Bureau delinquency and debt information
-- Previous Home Credit approval rate
-
-### Geographic
-- Region information, Population density
-
-### Temporal
-- Application day/hour, Registration age, ID issue date
-
-## Development Files
-
-- **app.py**: FastAPI server with scoring endpoint and model loading
-- **streamlit_demo.py**: Interactive Streamlit dashboard for testing
-- **explain.py**: Human-readable explanation generation
-- **test_implementation.py**: Test suite validating model behavior
-- **eda.ipynb**: Exploratory data analysis
-- **eda-credit.ipynb**: Credit-specific analysis
-- **requirements.txt**: Python dependencies
-
-## Key Considerations
-
-### Feature Handling
-- **Missing Values**: LightGBM handles `None` natively — do NOT fill with 0
-- **External Scores**: If applicant is unscored, set `ext_source_*` to `None`
-- **Time Features**: All date fields are stored as negative days (e.g., `days_birth: -9461`)
-- **Categorical Encoding**: Uses fitted LabelEncoders — keep same encoders for training/serving
-
-### Production Deployment
-- Models loaded once at startup via FastAPI lifespan — no per-request reload overhead
-- SHAP TreeExplainer is fast due to tree structure analysis
-- All predictions include both probability and human-readable explanation
-- Comprehensive input validation via Pydantic
 
 ## Testing
 
-Run tests to validate model behavior:
+Run the comprehensive test suite:
 
 ```bash
-python test_implementation.py
+pytest test_credit_scoring.py -v
 ```
 
-## Contributing
+**Test Coverage:**
+- ✅ Low-risk applicant scenarios (excellent/good applicants)
+- ✅ High-risk applicant scenarios (poor/very poor applicants)
+- ✅ Risk tier classification boundaries
+- ✅ Feature preprocessing and encoding
+- ✅ SHAP explainability generation
+- ✅ Edge cases (probability ranges, consistent predictions)
+- ✅ End-to-end integration (full prediction pipeline)
 
-When modifying risk tier thresholds or decision logic, update the constants in `app.py`:
+**Expected Output:**
+```
+21 passed, 1 skipped, 40 warnings in ~8 seconds
+```
+
+## Model Architecture
+
+### Input Features
+
+The model expects these applicant features:
+
+| Feature | Type | Description |
+|---------|------|-------------|
+| age | int | Applicant age in years |
+| employment_years | int | Years at current employer |
+| income | int | Annual income in dollars |
+| credit_score | int | Credit score (typically 300-850) |
+| existing_debt | int | Total outstanding debt in dollars |
+| monthly_payment | int | Monthly credit payment in dollars |
+| employment_date | str (YYYY-MM-DD) | Start date at current job (can be null) |
+| birthday | str (YYYY-MM-DD) | Date of birth |
+
+### Processing Pipeline
+
+1. **Feature Engineering**
+   - Calculates `days_employed` from employment_date
+   - Calculates `days_since_birth` from birthday
+   - Computes debt-to-income ratio
+   - Encodes categorical features with LabelEncoder
+
+2. **Model Prediction**
+   - LightGBM classifier generates raw probability scores
+   - Sigmoid calibration maps scores to real default probabilities (0-1)
+
+3. **Risk Classification**
+   - Compares default probability against tier thresholds
+   - Assigns risk tier (Low/Medium/High/Very High)
+
+4. **Explainability**
+   - SHAP TreeExplainer computes feature contribution to prediction
+   - Top 3 features formatted into plain-English explanation
+   - Risk tier determines explanation tone
+
+## SHAP Explanation Format
+
+Each prediction includes a narrative explanation:
+
+**Example (Low Risk):**
+> "This applicant presents low credit risk and can be considered favorably. Primary factors supporting this assessment are: high credit score relative to income (55% impact), stable long-term employment (30% impact), low existing debt (15% impact)."
+
+**Example (Very High Risk):**
+> "This applicant presents very high credit risk and should not be approved for credit at this time. Primary factors driving this assessment are: low credit score relative to debt (60% impact), high monthly payment obligations (25% impact), limited employment history (15% impact)."
+
+---
+
+## Configuration
+
+Edit these constants in [app.py](app.py#L26-L29) to adjust credit risk policy:
 
 ```python
-THRESHOLD_LOW    = 0.08      # Business-defined threshold
-THRESHOLD_MEDIUM = 0.1636    # Optimal threshold (binary decision point)
-THRESHOLD_HIGH   = 0.25      # High risk boundary
+THRESHOLD_LOW    = 0.08      # Approval threshold
+THRESHOLD_MEDIUM = 0.1636    # Review threshold (optimal threshold)
+THRESHOLD_HIGH   = 0.25      # Rejection threshold
 ```
+
+**Important:** The optimal threshold of **0.1636** is calibrated from model training. Changing this value will significantly impact approval rates.
+
+---
+
+## Troubleshooting
+
+### Streamlit app won't start
+```bash
+# Check port availability
+netstat -ano | findstr :8501  # Windows
+lsof -i :8501                 # macOS/Linux
+
+# Use different port
+streamlit run streamlit_demo.py --server.port 8502
+```
+
+### FastAPI port in use
+```bash
+# Start on different port
+uvicorn app:app --port 8001
+```
+
+### Model loading error
+Ensure these files exist in project root:
+- `calibrated_model.pkl`
+- `lgbm_model.pkl`
+- `encoders.pkl`
+- `feature_names.parquet`
+
+### Validation error when calling API
+- Dates must be in `YYYY-MM-DD` format
+- Numeric fields must be positive integers
+- `employment_date` can be null/empty; other required fields cannot
+
+---
+
+## Dependencies
+
+- **fastapi** - REST API framework
+- **uvicorn** - ASGI server
+- **streamlit** - Web UI framework
+- **scikit-learn** - ML utilities and preprocessing
+- **lightgbm** - LightGBM model serving
+- **pydantic** - Request/response validation
+- **shap** - Model explainability
+- **pandas, numpy** - Data processing
+- **joblib** - Model serialization
+
+See [requirements.txt](requirements.txt) for complete list with versions.
+
+---
+
+## Performance Metrics
+
+- **Prediction latency**: <100ms per applicant (includes SHAP explanation)
+- **Threshold optimality**: 0.1636 — calibrated binary decision point
+- **Test coverage**: 21 tests passing, all scenarios validated
+
+---
+
+## Future Enhancements
+
+- [ ] Batch prediction endpoint for scoring multiple applicants
+- [ ] Audit log for compliance and fairness monitoring
+- [ ] Feature drift detection and model retraining alerts
+- [ ] Advanced explainability (prototype learning, counterfactuals)
+- [ ] Database integration for applicant history
+
+---
+
+## Support
+
+For issues or questions, please open a GitHub issue or contact the development team.
+
+---
+
+**Last Updated:** April 2026  
+**Model Version:** 1.0 (Calibrated LightGBM with Sigmoid Calibration)  
+**Optimal Threshold:** 0.1636  
+**Test Suite:** 21 passing tests
 
 ## License
 

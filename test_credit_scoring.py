@@ -195,10 +195,10 @@ def high_risk_applicant_very_poor():
         amt_credit=160000.0,                 # Extreme: 400% of income
         amt_annuity=18000.0,                 # Very high relative annuity
         amt_goods_price=160000.0,
-        name_income_type='Unemployed',
+        name_income_type='Student',         # Valid: Student (unstable income)
         name_education_type='Lower secondary',
         name_family_status='Single / not married',
-        name_housing_type='Rented apartment',
+        name_housing_type='House / apartment',  # Valid option
         region_population_relative=0.001,
         days_birth=-12000,                   # ~33 years old
         days_employed=-14.0,                 # Only 2 weeks employed
