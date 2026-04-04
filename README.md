@@ -107,9 +107,11 @@ Opens an interactive dashboard at `http://localhost:8501`.
 | Tier | Probability | Decision |
 |------|-------------|----------|
 | **Low Risk** | < 8.0% | APPROVE |
-| **Medium Risk** | 8.0% - 15.0% | REVIEW |
-| **High Risk** | 15.0% - 30.0% | LIKELY REJECT |
-| **Very High Risk** | > 30.0% | REJECT |
+| **Medium Risk** | 8.0% - 16.36% | REVIEW |
+| **High Risk** | 16.36% - 25.0% | LIKELY REJECT |
+| **Very High Risk** | > 25.0% | REJECT |
+
+*Optimal threshold: 0.1636 (16.36%) - model's statistically best binary decision point*
 
 ## Model Architecture
 
@@ -191,9 +193,9 @@ python test_implementation.py
 When modifying risk tier thresholds or decision logic, update the constants in `app.py`:
 
 ```python
-THRESHOLD_LOW    = 0.08     # Business-defined threshold
-THRESHOLD_MEDIUM = 0.15
-THRESHOLD_HIGH   = 0.30
+THRESHOLD_LOW    = 0.08      # Business-defined threshold
+THRESHOLD_MEDIUM = 0.1636    # Optimal threshold (binary decision point)
+THRESHOLD_HIGH   = 0.25      # High risk boundary
 ```
 
 ## License

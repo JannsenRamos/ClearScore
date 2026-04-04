@@ -21,12 +21,12 @@ from explain import generate_explanation
 # =========================================================================
 # RISK TIER THRESHOLDS
 # These are business logic constants — change them here to affect all decisions.
-# 8.1% is the dataset base rate, so <8% is genuinely low risk.
+# Optimal threshold = 0.1636 (model's best binary decision point)
 # =========================================================================
-THRESHOLD_LOW    = 0.08   # below this → Low Risk → APPROVE
-THRESHOLD_MEDIUM = 0.15   # below this → Medium Risk → REVIEW
-THRESHOLD_HIGH   = 0.30   # below this → High Risk → LIKELY REJECT
-                           # above 0.30 → Very High Risk → REJECT
+THRESHOLD_LOW    = 0.08      # below this → Low Risk → APPROVE
+THRESHOLD_MEDIUM = 0.1636    # below this → Medium Risk → REVIEW (optimal threshold)
+THRESHOLD_HIGH   = 0.25      # below this → High Risk → LIKELY REJECT
+                              # above 0.25 → Very High Risk → REJECT
 
 # =========================================================================
 # GLOBAL MODEL ARTIFACTS
@@ -338,16 +338,20 @@ async def score_applicant(applicant: ApplicantRequest) -> ScoringResponse:
 
         shap_single = shap_vals[0]  # first (only) row → shape: (152,)
 
-        # Step 4: generate plain-English explanation
-        explanation = generate_explanation(
-            shap_vals_single=shap_single,
-            feature_names=required_features,
-            predicted_proba=prob,
-            top_n=5
-        )
-
-        # Step 5: map to risk tier
+        # Step 4: map to risk tier
         risk_tier, recommendation = map_to_risk_tier(prob)
+
+        # Step 5: generate plain-English explanation with SHAP insights
+        # Get top 5 features by absolute SHAP value
+        top_indices = np.argsort(np.abs(shap_single))[-5:][::-1]
+        top_features = [(required_features[i], float(shap_single[i])) for i in top_indices]
+        
+        explanation = generate_explanation(
+            applicant_data=applicant.dict(),
+            default_probability=prob,
+            risk_tier=risk_tier,
+            top_features=top_features
+        )
 
         return ScoringResponse(
             sk_id_curr=applicant.sk_id_curr,

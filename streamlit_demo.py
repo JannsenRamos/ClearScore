@@ -12,6 +12,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 from typing import Optional, Tuple
+from datetime import datetime, date
 
 # Import the app module and functions
 import app
@@ -19,6 +20,9 @@ from app import (
     ApplicantRequest,
     preprocess_applicant,
     map_to_risk_tier,
+    THRESHOLD_LOW,
+    THRESHOLD_MEDIUM,
+    THRESHOLD_HIGH,
 )
 from explain import generate_explanation
 
@@ -117,13 +121,15 @@ if page == "📊 Score Applicant":
             )
         
         with col2:
-            days_birth = st.number_input(
-                "Days since birth (negative number)",
-                min_value=-30000,
-                max_value=-1,
-                value=-9461,
-                help="e.g., -9461 means ~26 years old"
+            birthday = st.date_input(
+                "Birthday",
+                value=date(1998, 1, 1),
+                max_value=date.today(),
+                help="Select your date of birth"
             )
+            # Convert date to negative days since birth
+            days_birth = -int((date.today() - birthday).days)
+            
             name_education_type = st.selectbox(
                 "Education level",
                 options=["Secondary / secondary special", "Higher education", "Incomplete higher", "Lower secondary", "Academic degree"],
@@ -196,12 +202,19 @@ if page == "📊 Score Applicant":
         with col3:
             flag_cont_mobile = st.number_input("Mobile contact?", min_value=0, max_value=1, value=1)
             flag_phone = st.number_input("Has phone?", min_value=0, max_value=1, value=0)
-            days_employed = st.number_input(
-                "Days employed",
-                min_value=-30000,
-                value=-637,
-                help="Negative = currently employed"
-            )
+            has_employment = st.checkbox("I have employment history", value=True)
+            
+            if has_employment:
+                employment_start_date = st.date_input(
+                    "Employment Start Date",
+                    value=date(2020, 1, 1),
+                    max_value=date.today(),
+                    help="When did you start your current employment?"
+                )
+                # Convert date to negative days employed
+                days_employed = -float((date.today() - employment_start_date).days)
+            else:
+                days_employed = None
         
         col1, col2, col3 = st.columns(3)
         
@@ -285,11 +298,7 @@ if page == "📊 Score Applicant":
             predictions = calibrated_model.predict_proba(X)
             default_probability = float(predictions[0, 1])
             
-            # Use optimal threshold for binary decision
-            OPTIMAL_THRESHOLD = 0.1636
-            is_default = default_probability >= OPTIMAL_THRESHOLD
-            
-            # Map to risk tier
+            # Map to risk tier (uses thresholds from app module)
             risk_tier, recommendation = map_to_risk_tier(default_probability)
             
             # Generate explanation
@@ -304,33 +313,30 @@ if page == "📊 Score Applicant":
             st.markdown("---")
             st.subheader("📈 Scoring Results")
             
-            col1, col2, col3, col4 = st.columns(4)
+            col1, col2, col3 = st.columns(3)
             
             with col1:
                 st.metric("Default Probability", f"{default_probability*100:.2f}%")
             
             with col2:
-                st.metric("Optimal Decision", "DEFAULT" if is_default else "NON-DEFAULT")
-            
-            with col3:
                 st.metric("Risk Tier", risk_tier)
             
-            with col4:
+            with col3:
                 st.metric("Recommendation", recommendation)
             
             # Show risk gauge
             st.markdown("**Risk Assessment Gauge**")
             col1, col2, col3 = st.columns([0.2, 0.6, 0.2])
             with col2:
-                # Create a simple gauge-like display
-                if default_probability < 0.05:
-                    st.success(f"✅ {default_probability*100:.1f}% - LOW RISK", icon="✅")
-                elif default_probability < 0.15:
-                    st.warning(f"⚠️ {default_probability*100:.1f}% - MEDIUM RISK", icon="⚠️")
-                elif default_probability < 0.30:
-                    st.error(f"❌ {default_probability*100:.1f}% - HIGH RISK", icon="❌")
+                # Create a simple gauge-like display using app.py thresholds
+                if default_probability < THRESHOLD_LOW:
+                    st.success(f"✅ {default_probability*100:.2f}% - LOW RISK", icon="✅")
+                elif default_probability < THRESHOLD_MEDIUM:
+                    st.warning(f"⚠️ {default_probability*100:.2f}% - MEDIUM RISK", icon="⚠️")
+                elif default_probability < THRESHOLD_HIGH:
+                    st.error(f"❌ {default_probability*100:.2f}% - HIGH RISK", icon="❌")
                 else:
-                    st.error(f"🚫 {default_probability*100:.1f}% - VERY HIGH RISK", icon="🚫")
+                    st.error(f"🚫 {default_probability*100:.2f}% - VERY HIGH RISK", icon="🚫")
             
             # Show explanation
             st.markdown("**Decision Explanation**")
