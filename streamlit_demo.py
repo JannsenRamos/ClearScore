@@ -46,7 +46,7 @@ st.markdown("Interactive demo for credit risk assessment")
 def load_models():
     """Load models once at app startup with SHAP support."""
     try:
-        # Load from pickle files
+        # Load from pkl files
         calibrated_model = joblib.load("clearscore_calibrated.pkl")
         encoders = joblib.load("clearscore_encoders.pkl")
         lgbm_model = joblib.load("clearscore_lgbm.pkl")
@@ -285,6 +285,10 @@ if page == "📊 Score Applicant":
             predictions = calibrated_model.predict_proba(X)
             default_probability = float(predictions[0, 1])
             
+            # Use optimal threshold for binary decision
+            OPTIMAL_THRESHOLD = 0.1636
+            is_default = default_probability >= OPTIMAL_THRESHOLD
+            
             # Map to risk tier
             risk_tier, recommendation = map_to_risk_tier(default_probability)
             
@@ -306,22 +310,13 @@ if page == "📊 Score Applicant":
                 st.metric("Default Probability", f"{default_probability*100:.2f}%")
             
             with col2:
-                st.metric("Risk Tier", risk_tier)
+                st.metric("Optimal Decision", "DEFAULT" if is_default else "NON-DEFAULT")
             
             with col3:
-                st.metric("Recommendation", recommendation)
+                st.metric("Risk Tier", risk_tier)
             
             with col4:
-                # Color based on risk
-                if risk_tier == "Low":
-                    color = "🟢"
-                elif risk_tier == "Medium":
-                    color = "🟡"
-                elif risk_tier == "High":
-                    color = "🔴"
-                else:
-                    color = "⚫"
-                st.metric("Status", color, label_visibility="collapsed")
+                st.metric("Recommendation", recommendation)
             
             # Show risk gauge
             st.markdown("**Risk Assessment Gauge**")
