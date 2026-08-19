@@ -10,9 +10,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-from pathlib import Path
-from typing import Optional, Tuple
-from datetime import datetime, date
+from datetime import date
 
 # Import the app module and functions
 import app
@@ -26,6 +24,13 @@ from app import (
 )
 from explain import generate_explanation
 
+RISK_COLORS = {
+    "Low": "#16a34a",
+    "Medium": "#f59e0b",
+    "High": "#ea580c",
+    "Very High": "#dc2626",
+}
+GAUGE_MAX = 0.5  # display range; probabilities above this are clipped and labeled
 
 # =========================================================================
 # PAGE CONFIG
@@ -33,13 +38,15 @@ from explain import generate_explanation
 
 st.set_page_config(
     page_title="ClearScore Credit Scoring",
-    page_icon="💳",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-st.title("💳 ClearScore Credit Scoring System")
-st.markdown("Interactive demo for credit risk assessment")
+st.title("ClearScore Credit Scoring")
+st.caption(
+    "Calibrated default-probability scoring for loan applicants, with "
+    "SHAP-based explanations for every decision."
+)
 
 
 # =========================================================================
@@ -50,43 +57,131 @@ st.markdown("Interactive demo for credit risk assessment")
 def load_models():
     """Load models once at app startup with SHAP support."""
     try:
-        # Load from pkl files
         calibrated_model = joblib.load("clearscore_calibrated.pkl")
         encoders = joblib.load("clearscore_encoders.pkl")
         lgbm_model = joblib.load("clearscore_lgbm.pkl")
-        
-        # Load feature list from parquet
+
         cal_data = pd.read_parquet("clearscore_X_cal.parquet")
         required_features = cal_data.columns.tolist()
-        
+
         # Initialize global variables in app module (needed for preprocess_applicant)
         app.calibrated_model = calibrated_model
         app.encoders = encoders
         app.required_features = required_features
-        
-        # Build SHAP explainer from base LightGBM model
+
         explainer = shap.TreeExplainer(lgbm_model)
-        
+
         return calibrated_model, encoders, lgbm_model, explainer
     except Exception as e:
-        st.error(f"❌ Error loading models: {e}")
+        st.error(f"Error loading models: {e}")
         return None, None, None, None
+
+
+def render_gauge(probability: float) -> plt.Figure:
+    """Horizontal risk meter: colored tier bands with a marker at the
+    applicant's probability. Replaces the old 3x-repeated metric/box/text
+    display with a single visual."""
+    fig, ax = plt.subplots(figsize=(8, 1.6))
+
+    bands = [
+        (0.0, THRESHOLD_LOW, RISK_COLORS["Low"]),
+        (THRESHOLD_LOW, THRESHOLD_MEDIUM, RISK_COLORS["Medium"]),
+        (THRESHOLD_MEDIUM, THRESHOLD_HIGH, RISK_COLORS["High"]),
+        (THRESHOLD_HIGH, GAUGE_MAX, RISK_COLORS["Very High"]),
+    ]
+    for start, end, color in bands:
+        ax.barh(0, end - start, left=start, height=0.6, color=color, edgecolor="white")
+
+    marker_x = min(probability, GAUGE_MAX)
+    ax.plot([marker_x, marker_x], [-0.45, 0.45], color="#0f172a", linewidth=2.5, zorder=5)
+    label = f"{probability * 100:.2f}%"
+    if probability > GAUGE_MAX:
+        label += " (off scale)"
+    ax.annotate(
+        label,
+        xy=(marker_x, 0.45),
+        xytext=(marker_x, 0.9),
+        ha="center",
+        fontsize=11,
+        fontweight="bold",
+        color="#0f172a",
+        arrowprops=dict(arrowstyle="-", color="#0f172a", linewidth=1),
+    )
+
+    ax.set_xlim(0, GAUGE_MAX)
+    ax.set_ylim(-1, 1.3)
+    ax.set_yticks([])
+    ax.set_xticks([0, THRESHOLD_LOW, THRESHOLD_MEDIUM, THRESHOLD_HIGH, GAUGE_MAX])
+    ax.set_xticklabels([f"{t*100:.0f}%" for t in [0, THRESHOLD_LOW, THRESHOLD_MEDIUM, THRESHOLD_HIGH, GAUGE_MAX]])
+    for spine in ["top", "right", "left"]:
+        ax.spines[spine].set_visible(False)
+    ax.tick_params(axis="x", labelsize=9, colors="#475569")
+    plt.tight_layout()
+    return fig
+
+
+def render_shap_chart(shap_df: pd.DataFrame) -> plt.Figure:
+    fig, ax = plt.subplots(figsize=(8, 5))
+    colors = [RISK_COLORS["Very High"] if v > 0 else "#2563eb" for v in shap_df["shap_value"]]
+    ax.barh(shap_df["feature"], shap_df["shap_value"], color=colors)
+    ax.axvline(0, color="#94a3b8", linewidth=0.8, linestyle="--")
+    ax.set_xlabel("SHAP value (impact on default probability)")
+    ax.set_title("Top 10 features driving this decision")
+    ax.tick_params(axis="y", labelsize=9)
+    for i, val in enumerate(shap_df["shap_value"]):
+        ax.text(
+            val + (0.001 if val >= 0 else -0.001),
+            i,
+            f"{val:+.4f}",
+            va="center",
+            ha="left" if val >= 0 else "right",
+            fontsize=8,
+        )
+    plt.tight_layout()
+    return fig
+
+
+def render_results(result: dict) -> None:
+    """Render a single, non-redundant results block from a stored scoring result."""
+    st.divider()
+    st.subheader("Scoring result")
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Default probability", f"{result['probability'] * 100:.2f}%")
+    col2.metric("Risk tier", result["risk_tier"])
+    col3.metric("Recommendation", result["recommendation"])
+
+    st.pyplot(render_gauge(result["probability"]))
+    plt.close("all")
+
+    st.markdown("**Decision explanation**")
+    st.write(result["explanation"])
+
+    st.divider()
+    st.subheader("Why this score")
+    st.pyplot(render_shap_chart(result["shap_df"]))
+    plt.close("all")
+    st.caption("Red bars push the score toward default risk. Blue bars push toward approval.")
+
+    st.markdown("**Applicant summary**")
+    st.dataframe(result["summary_df"], use_container_width=True, hide_index=True)
 
 
 # =========================================================================
 # SIDEBAR - NAVIGATION
 # =========================================================================
 
-st.sidebar.title("📋 Menu")
+st.sidebar.title("Navigation")
 page = st.sidebar.radio(
-    "Select an option:",
-    ["📊 Score Applicant", "📖 Quick Guide", "⚙️ About"]
+    "Select a page",
+    ["Score Applicant", "Quick Guide", "About"],
+    label_visibility="collapsed",
 )
 
-st.sidebar.markdown("---")
-st.sidebar.info(
-    "**ClearScore** is an automated credit scoring system that assesses "
-    "default risk for loan applicants based on historical credit data and demographics."
+st.sidebar.divider()
+st.sidebar.caption(
+    "ClearScore assesses loan-default risk from applicant financial and "
+    "demographic data using a calibrated LightGBM model."
 )
 
 
@@ -94,466 +189,298 @@ st.sidebar.info(
 # PAGE: SCORE APPLICANT
 # =========================================================================
 
-if page == "📊 Score Applicant":
-    st.header("Score an Applicant")
-    
-    # Load models
+if page == "Score Applicant":
+    st.header("Score an applicant")
+
     calibrated_model, encoders, lgbm_model, explainer = load_models()
-    
+
     if calibrated_model is None:
         st.error("Models could not be loaded.")
         st.stop()
-    
-    # Create tabs for different sections
+
     tab1, tab2, tab3 = st.tabs(["Personal Info", "Financial Info", "Additional Features"])
-    
+
     with tab1:
-        st.subheader("Personal Information")
+        st.subheader("Personal information")
         col1, col2 = st.columns(2)
-        
+
         with col1:
             code_gender = st.selectbox("Gender", options=["M", "F"], key="gender")
             cnt_children = st.number_input("Number of children", min_value=0, max_value=20, value=0)
             name_family_status = st.selectbox(
                 "Family status",
                 options=["Single / not married", "Married", "Separated", "Divorced", "De facto union", "Widowed"],
-                key="family_status"
+                key="family_status",
             )
-        
+
         with col2:
             birthday = st.date_input(
                 "Birthday",
                 value=date(1998, 1, 1),
                 max_value=date.today(),
-                help="Select your date of birth"
+                help="Select your date of birth",
             )
-            # Convert date to negative days since birth
             days_birth = -int((date.today() - birthday).days)
-            
+
             name_education_type = st.selectbox(
                 "Education level",
                 options=["Secondary / secondary special", "Higher education", "Incomplete higher", "Lower secondary", "Academic degree"],
-                key="education"
+                key="education",
             )
             cnt_fam_members = st.number_input("Number of family members", min_value=1, max_value=10, value=1)
-    
+
     with tab2:
-        st.subheader("Financial Information")
+        st.subheader("Financial information")
         col1, col2 = st.columns(2)
-        
+
         with col1:
             amt_income_total = st.number_input(
                 "Annual income (in currency units)",
                 min_value=0,
                 value=202500,
                 step=10000,
-                help="Total household income"
+                help="Total household income",
             )
             amt_credit = st.number_input(
-                "Loan amount requested",
-                min_value=0,
-                value=406597,
-                step=10000
+                "Loan amount requested", min_value=0, value=406597, step=10000
             )
-        
+
         with col2:
             amt_annuity = st.number_input(
-                "Loan annuity",
-                min_value=0,
-                value=24700,
-                step=1000
+                "Loan annuity", min_value=0, value=24700, step=1000
             )
             amt_goods_price = st.number_input(
-                "Price of goods",
-                min_value=0,
-                value=406597,
-                step=10000
+                "Price of goods", min_value=0, value=406597, step=10000
             )
-        
+
         col1, col2 = st.columns(2)
         with col1:
             name_income_type = st.selectbox(
                 "Income source",
                 options=["Working", "Commercial associate", "Pensioner", "State servant", "Student"],
-                key="income_type"
+                key="income_type",
             )
-        
         with col2:
             name_contract_type = st.selectbox(
-                "Contract type",
-                options=["Cash loans", "Revolving loans"],
-                key="contract_type"
+                "Contract type", options=["Cash loans", "Revolving loans"], key="contract_type"
             )
-    
+
     with tab3:
-        st.subheader("Additional Features")
+        st.subheader("Additional features")
         col1, col2, col3 = st.columns(3)
-        
+
         with col1:
-            flag_own_car = st.selectbox("Own a car?", options=["Y", "N"], key="own_car")
-            flag_own_realty = st.selectbox("Own real estate?", options=["Y", "N"], key="own_realty")
-            flag_mobil = st.number_input("Has mobile phone?", min_value=0, max_value=1, value=1)
-        
+            flag_own_car = st.selectbox("Owns a car?", options=["Y", "N"], key="own_car")
+            flag_own_realty = st.selectbox("Owns real estate?", options=["Y", "N"], key="own_realty")
+            flag_mobil = st.checkbox("Has a mobile phone", value=True)
+
         with col2:
-            flag_emp_phone = st.number_input("Employment phone?", min_value=0, max_value=1, value=1)
-            flag_work_phone = st.number_input("Work phone?", min_value=0, max_value=1, value=0)
-            flag_email = st.number_input("Has email?", min_value=0, max_value=1, value=0)
-        
+            flag_emp_phone = st.checkbox("Has an employment phone", value=True)
+            flag_work_phone = st.checkbox("Has a work phone", value=False)
+            flag_email = st.checkbox("Has an email on file", value=False)
+
         with col3:
-            flag_cont_mobile = st.number_input("Mobile contact?", min_value=0, max_value=1, value=1)
-            flag_phone = st.number_input("Has phone?", min_value=0, max_value=1, value=0)
-            has_employment = st.checkbox("I have employment history", value=True)
-            
+            flag_cont_mobile = st.checkbox("Mobile phone is reachable", value=True)
+            flag_phone = st.checkbox("Has a home phone", value=False)
+            has_employment = st.checkbox("Has employment history", value=True)
+
             if has_employment:
                 employment_start_date = st.date_input(
-                    "Employment Start Date",
+                    "Employment start date",
                     value=date(2020, 1, 1),
                     max_value=date.today(),
-                    help="When did you start your current employment?"
+                    help="When did you start your current employment?",
                 )
-                # Convert date to negative days employed
                 days_employed = -float((date.today() - employment_start_date).days)
             else:
                 days_employed = None
-        
+
         col1, col2, col3 = st.columns(3)
-        
         with col1:
             region_population_relative = st.slider(
-                "Relative region population",
-                min_value=0.0,
-                max_value=1.0,
-                value=0.018850
+                "Relative region population", min_value=0.0, max_value=1.0, value=0.018850
             )
-        
         with col2:
             region_rating_client = st.number_input(
-                "Region rating",
-                min_value=1,
-                max_value=4,
-                value=2
+                "Region rating", min_value=1, max_value=4, value=2
             )
-        
         with col3:
-            weekday_number = st.slider(
-                "Weekday application",
-                min_value=0,
-                max_value=6,
-                value=3,
-                format=None
-            )
-            # Map to day name
+            weekday_number = st.slider("Weekday application", min_value=0, max_value=6, value=3)
             weekday_map = {0: "MONDAY", 1: "TUESDAY", 2: "WEDNESDAY", 3: "THURSDAY", 4: "FRIDAY", 5: "SATURDAY", 6: "SUNDAY"}
             weekday_appr_process_start = weekday_map[weekday_number]
             st.caption(f"Selected: {weekday_appr_process_start}")
-    
-    # Submit button
-    st.markdown("---")
-    if st.button("🎯 Score This Applicant", use_container_width=True, type="primary"):
-        
+
+        st.caption(
+            "Housing type, registration/ID recency, and address-mismatch flags "
+            "are not collected here and use representative fixed defaults — "
+            "the model was trained on them but this demo doesn't expose every field."
+        )
+
+    st.divider()
+    if st.button("Score this applicant", use_container_width=True, type="primary"):
         try:
-            # Create applicant request
-            applicant = ApplicantRequest(
-                name_contract_type=name_contract_type,
-                code_gender=code_gender,
-                flag_own_car=flag_own_car,
-                flag_own_realty=flag_own_realty,
-                cnt_children=int(cnt_children),
-                amt_income_total=float(amt_income_total),
-                amt_credit=float(amt_credit),
-                amt_annuity=float(amt_annuity),
-                amt_goods_price=float(amt_goods_price),
-                name_income_type=name_income_type,
-                name_education_type=name_education_type,
-                name_family_status=name_family_status,
-                name_housing_type="House / apartment",  # Default
-                region_population_relative=float(region_population_relative),
-                days_birth=int(days_birth),
-                days_employed=float(days_employed),
-                days_registration=float(-3648),  # Default
-                days_id_publish=float(-2120),  # Default
-                flag_mobil=int(flag_mobil),
-                flag_emp_phone=int(flag_emp_phone),
-                flag_work_phone=int(flag_work_phone),
-                flag_cont_mobile=int(flag_cont_mobile),
-                flag_phone=int(flag_phone),
-                flag_email=int(flag_email),
-                cnt_fam_members=float(cnt_fam_members),
-                region_rating_client=int(region_rating_client),
-                region_rating_client_w_city=int(region_rating_client),
-                weekday_appr_process_start=weekday_appr_process_start,
-                hour_appr_process_start=10,  # Default
-                reg_region_not_live_region=0,  # Default
-                reg_region_not_work_region=0,  # Default
-                live_region_not_work_region=0,  # Default
-                reg_city_not_live_city=0,  # Default
-                reg_city_not_work_city=0,  # Default
-                live_city_not_work_city=0,  # Default
-            )
-            
-            # Preprocess
-            X = preprocess_applicant(applicant)
-            
-            # Score
-            predictions = calibrated_model.predict_proba(X)
-            default_probability = float(predictions[0, 1])
-            
-            # Map to risk tier (uses thresholds from app module)
-            risk_tier, recommendation = map_to_risk_tier(default_probability)
-            
-            # Generate explanation
-            applicant_data = applicant.dict()
-            explanation = generate_explanation(
-                applicant_data=applicant_data,
-                default_probability=default_probability,
-                risk_tier=risk_tier
-            )
-            
-            # Display results
-            st.markdown("---")
-            st.subheader("📈 Scoring Results")
-            
-            col1, col2, col3 = st.columns(3)
-            
-            with col1:
-                st.metric("Default Probability", f"{default_probability*100:.2f}%")
-            
-            with col2:
-                st.metric("Risk Tier", risk_tier)
-            
-            with col3:
-                st.metric("Recommendation", recommendation)
-            
-            # Show risk gauge
-            st.markdown("**Risk Assessment Gauge**")
-            col1, col2, col3 = st.columns([0.2, 0.6, 0.2])
-            with col2:
-                # Create a simple gauge-like display using app.py thresholds
-                if default_probability < THRESHOLD_LOW:
-                    st.success(f"✅ {default_probability*100:.2f}% - LOW RISK", icon="✅")
-                elif default_probability < THRESHOLD_MEDIUM:
-                    st.warning(f"⚠️ {default_probability*100:.2f}% - MEDIUM RISK", icon="⚠️")
-                elif default_probability < THRESHOLD_HIGH:
-                    st.error(f"❌ {default_probability*100:.2f}% - HIGH RISK", icon="❌")
-                else:
-                    st.error(f"🚫 {default_probability*100:.2f}% - VERY HIGH RISK", icon="🚫")
-            
-            # Show explanation
-            st.markdown("**Decision Explanation**")
-            st.info(explanation)
-            
-            # =========================================================================
-            # SHAP EXPLANATION
-            # =========================================================================
-            st.markdown("---")
-            st.subheader("🔍 Why This Score? (SHAP Explanation)")
-            
-            # Compute SHAP values for this applicant
-            shap_values = explainer.shap_values(X)
-            
-            # TreeExplainer on a binary classifier returns a list of 2 arrays
-            # Index 1 = SHAP values for class 1 (default)
-            if isinstance(shap_values, list):
-                sv = shap_values[1][0]   # shape: (n_features,)
-            else:
-                sv = shap_values[0]      # some versions return single array
-            
-            feature_names = X.columns.tolist()
-            
-            # Build a sorted DataFrame of SHAP values
-            shap_df = pd.DataFrame({
-                "feature": feature_names,
-                "shap_value": sv
-            })
-            shap_df["abs_shap"] = shap_df["shap_value"].abs()
-            shap_df = shap_df.sort_values("abs_shap", ascending=False).head(10)
-            shap_df = shap_df.sort_values("shap_value", ascending=True)  # for horizontal bar
-            
-            # Plot
-            fig, ax = plt.subplots(figsize=(8, 5))
-            
-            colors = ["#e74c3c" if v > 0 else "#2ecc71" for v in shap_df["shap_value"]]
-            
-            ax.barh(shap_df["feature"], shap_df["shap_value"], color=colors)
-            ax.axvline(0, color="black", linewidth=0.8, linestyle="--")
-            ax.set_xlabel("SHAP Value (impact on default probability)")
-            ax.set_title("Top 10 Features Driving This Decision")
-            ax.tick_params(axis="y", labelsize=9)
-            
-            # Annotate bars with values
-            for i, (val, name) in enumerate(zip(shap_df["shap_value"], shap_df["feature"])):
-                ax.text(
-                    val + (0.001 if val >= 0 else -0.001),
-                    i,
-                    f"{val:+.4f}",
-                    va="center",
-                    ha="left" if val >= 0 else "right",
-                    fontsize=8
+            with st.spinner("Scoring applicant..."):
+                applicant = ApplicantRequest(
+                    name_contract_type=name_contract_type,
+                    code_gender=code_gender,
+                    flag_own_car=flag_own_car,
+                    flag_own_realty=flag_own_realty,
+                    cnt_children=int(cnt_children),
+                    amt_income_total=float(amt_income_total),
+                    amt_credit=float(amt_credit),
+                    amt_annuity=float(amt_annuity),
+                    amt_goods_price=float(amt_goods_price),
+                    name_income_type=name_income_type,
+                    name_education_type=name_education_type,
+                    name_family_status=name_family_status,
+                    name_housing_type="House / apartment",  # not collected — see caption above
+                    region_population_relative=float(region_population_relative),
+                    days_birth=int(days_birth),
+                    days_employed=float(days_employed) if days_employed is not None else 0.0,
+                    days_registration=float(-3648),  # not collected — see caption above
+                    days_id_publish=float(-2120),  # not collected — see caption above
+                    flag_mobil=int(flag_mobil),
+                    flag_emp_phone=int(flag_emp_phone),
+                    flag_work_phone=int(flag_work_phone),
+                    flag_cont_mobile=int(flag_cont_mobile),
+                    flag_phone=int(flag_phone),
+                    flag_email=int(flag_email),
+                    cnt_fam_members=float(cnt_fam_members),
+                    region_rating_client=int(region_rating_client),
+                    region_rating_client_w_city=int(region_rating_client),
+                    weekday_appr_process_start=weekday_appr_process_start,
+                    hour_appr_process_start=10,  # not collected — see caption above
+                    reg_region_not_live_region=0,  # not collected — see caption above
+                    reg_region_not_work_region=0,
+                    live_region_not_work_region=0,
+                    reg_city_not_live_city=0,
+                    reg_city_not_work_city=0,
+                    live_city_not_work_city=0,
                 )
-            
-            plt.tight_layout()
-            st.pyplot(fig)
-            plt.close(fig)  # prevent memory leak across reruns
-            
-            st.caption("🔴 Red bars push toward default risk. 🟢 Green bars push toward approval.")
-            
-            # Summary table
-            st.markdown("**Applicant Summary**")
-            summary_data = {
-                "Feature": ["Income", "Requested Credit", "Credit-to-Income Ratio", "Age (years)", "Family Members", "Education"],
-                "Value": [
-                    f"${amt_income_total:,.0f}",
-                    f"${amt_credit:,.0f}",
-                    f"{(amt_credit/amt_income_total):.2f}x",
-                    f"{abs(days_birth)//365}",
-                    f"{cnt_fam_members}",
-                    name_education_type
-                ]
-            }
-            st.dataframe(pd.DataFrame(summary_data), use_container_width=True, hide_index=True)
-        
+
+                X = preprocess_applicant(applicant)
+
+                predictions = calibrated_model.predict_proba(X)
+                default_probability = float(predictions[0, 1])
+                risk_tier, recommendation = map_to_risk_tier(default_probability)
+
+                # SHAP values, computed before the explanation so the plain-English
+                # text can actually cite the top drivers (previously computed after,
+                # so the UI's explanation always fell back to the generic sentence).
+                shap_values = explainer.shap_values(X)
+                sv = shap_values[1][0] if isinstance(shap_values, list) else shap_values[0]
+                feature_names = X.columns.tolist()
+
+                shap_df = pd.DataFrame({"feature": feature_names, "shap_value": sv})
+                shap_df["abs_shap"] = shap_df["shap_value"].abs()
+                shap_df = shap_df.sort_values("abs_shap", ascending=False).head(10)
+                shap_df = shap_df.sort_values("shap_value", ascending=True)
+
+                top_indices = np.argsort(np.abs(sv))[-5:][::-1]
+                top_features = [(feature_names[i], float(sv[i])) for i in top_indices]
+
+                explanation = generate_explanation(
+                    applicant_data=applicant.model_dump(),
+                    default_probability=default_probability,
+                    risk_tier=risk_tier,
+                    top_features=top_features,
+                )
+
+                income_safe = amt_income_total if amt_income_total > 0 else None
+                summary_df = pd.DataFrame(
+                    {
+                        "Feature": ["Income", "Requested Credit", "Credit-to-Income Ratio", "Age (years)", "Family Members", "Education"],
+                        "Value": [
+                            f"${amt_income_total:,.0f}",
+                            f"${amt_credit:,.0f}",
+                            f"{(amt_credit / income_safe):.2f}x" if income_safe else "n/a (income is 0)",
+                            f"{abs(days_birth) // 365}",
+                            f"{cnt_fam_members}",
+                            name_education_type,
+                        ],
+                    }
+                )
+
+                st.session_state["result"] = {
+                    "probability": default_probability,
+                    "risk_tier": risk_tier,
+                    "recommendation": recommendation,
+                    "explanation": explanation,
+                    "shap_df": shap_df,
+                    "summary_df": summary_df,
+                }
         except Exception as e:
-            st.error(f"❌ Error during scoring: {str(e)}")
+            st.error(f"Error during scoring: {e}")
+
+    if "result" in st.session_state:
+        render_results(st.session_state["result"])
 
 
 # =========================================================================
 # PAGE: QUICK GUIDE
 # =========================================================================
 
-elif page == "📖 Quick Guide":
-    st.header("📖 Quick Guide")
-    
+elif page == "Quick Guide":
+    st.header("Quick guide")
+
     st.markdown("""
-    ### About ClearScore
-    
-    ClearScore is an automated credit scoring system that predicts the probability of 
-    loan default for applicants. It uses machine learning (LightGBM) trained on historical 
-    credit data to assess credit risk.
-    
-    ### Risk Tiers
-    
-    The system classifies applicants into four risk tiers:
-    
-    - **🟢 Low Risk (< 5%)**: Favorable lending candidate - Approval recommended
-    - **🟡 Medium Risk (5-15%)**: Moderate risk - Further review recommended
-    - **🔴 High Risk (15-30%)**: Elevated risk - Careful review needed
-    - **⚫ Very High Risk (> 30%)**: Very high risk - Approval not recommended
-    
-    ### Key Features Used in Scoring
-    
-    **Personal Information:**
-    - Age (calculated from days of birth)
-    - Family status and education
-    - Number of dependents
-    
-    **Financial Information:**
-    - Annual income
-    - Loan amount requested
-    - Income-to-debt ratio
-    - Credit history (bureau data)
-    
-    **Digital Presence:**
-    - Contact information availability
-    - Phone and email verification
-    
-    **Application Details:**
-    - Contract type (cash vs. revolving)
-    - Property ownership
-    - Employment status
-    
-    ### How Scoring Works
-    
-    1. **Data Collection** - Applicant information is gathered
-    2. **Feature Engineering** - Data is processed and encoded
-    3. **Model Prediction** - LightGBM model estimates default probability
-    4. **Calibration** - Probability is calibrated for accuracy
-    5. **Risk Classification** - Probability is mapped to risk tier
-    6. **Explanation Generation** - Human-readable explanation is created
-    
-    ### Model Accuracy
-    
-    The model achieves robust performance on historical credit data with proper 
-    calibration to ensure reliable probability estimates.
-    """)
+ClearScore predicts the probability of loan default from applicant financial
+and demographic data, using a LightGBM model with sigmoid-calibrated
+probabilities.
+
+**Risk tiers**
+
+| Tier | Probability | Recommendation |
+|---|---|---|
+| Low | below 8% | APPROVE |
+| Medium | 8%–16.4% | REVIEW |
+| High | 16.4%–25% | LIKELY REJECT |
+| Very High | above 25% | REJECT |
+
+The Medium tier exists so a human reviews the decision rather than the model
+deciding outright — see the About page for how these thresholds were set.
+
+**Pipeline**: applicant data → feature encoding → LightGBM prediction →
+sigmoid calibration → risk tier → SHAP explanation.
+""")
 
 
 # =========================================================================
 # PAGE: ABOUT
 # =========================================================================
 
-elif page == "⚙️ About":
-    st.header("⚙️ About")
-    
+elif page == "About":
+    st.header("About")
+
     st.markdown("""
-    ### ClearScore API
-    
-    **Version:** 1.0.0
-    
-    **Technology Stack:**
-    - Backend: FastAPI + Uvicorn
-    - ML Framework: LightGBM + Scikit-learn
-    - Frontend Demo: Streamlit
-    - Data Processing: Pandas + NumPy
-    
-    ### System Architecture
-    
-    ```
-    Customer Request
-        ↓
-    FastAPI Endpoint (/score)
-        ↓
-    Input Validation (Pydantic)
-        ↓
-    Feature Preprocessing
-        ↓
-    Model Prediction (LightGBM)
-        ↓
-    Probability Calibration
-        ↓
-    Risk Tier Assignment
-        ↓
-    Explanation Generation
-        ↓
-    JSON Response
-    ```
-    
-    ### Files
-    
-    - **app.py** - Main FastAPI application
-    - **explain.py** - Explanation generation module
-    - **streamlit_demo.py** - This demo interface
-    - **clearscore_calibrated.pkl** - Calibrated classifier model
-    - **clearscore_lgbm.pkl** - LightGBM base model
-    - **clearscore_encoders.pkl** - Categorical feature encoders
-    - **requirements.txt** - Python dependencies
-    
-    ### Running the System
-    
-    **Start the API:**
-    ```bash
-    python app.py
-    # or
-    uvicorn app:app --reload --port 8000
-    ```
-    
-    **Run this demo:**
-    ```bash
-    streamlit run streamlit_demo.py
-    ```
-    
-    **API Documentation:**
-    After starting the API, visit `http://localhost:8000/docs`
-    
-    ### Contact & Support
-    
-    For issues or questions, please refer to the project documentation or contact the development team.
-    """)
-    
-    st.markdown("---")
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        st.info("📊 **API Endpoint**\nhttp://localhost:8000")
-    with col2:
-        st.info("📚 **API Docs**\nhttp://localhost:8000/docs")
-    with col3:
-        st.info("🎮 **Demo App**\nhttp://localhost:8501")
+**Stack**: FastAPI backend, Streamlit demo UI, LightGBM + scikit-learn model,
+SHAP for explainability.
+
+**Architecture**
+
+```
+Applicant data
+    -> FastAPI /score endpoint
+    -> Pydantic input validation
+    -> Feature preprocessing (encoding, column alignment)
+    -> LightGBM prediction
+    -> Sigmoid probability calibration
+    -> Risk tier assignment
+    -> SHAP-based explanation
+    -> JSON response
+```
+
+**Model validation**: see `metrics.json` / the README for held-out AUC,
+precision/recall, Brier score, and how the decision threshold was derived.
+
+**Running locally**
+```bash
+uvicorn app:app --port 8000      # API
+streamlit run streamlit_demo.py  # this demo
+```
+""")
+
+    st.divider()
+    col1, col2 = st.columns(2)
+    col1.info("API endpoint\n\nhttp://localhost:8000")
+    col2.info("API docs\n\nhttp://localhost:8000/docs")

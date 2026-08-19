@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-08-19T15:52:10.722384+00:00",
+  "held_out_n": 61503,
+  "held_out_default_rate": 0.08072776937710356,
+  "auc_raw": 0.7684405932261265,
+  "auc_calibrated": 0.7684405932261265,
+  "brier_raw": 0.15808907321561178,
+  "brier_calibrated": 0.06727702067552936,
+  "ece_raw": 0.26373393330943645,
+  "ece_calibrated": 0.004161966299339433,
+  "current_threshold_0_1636": {
+    "threshold": 0.1636,
+    "precision": 0.2506457046603032,
+    "recall": 0.44954682779456195,
+    "f1": 0.3218457101658255,
+    "confusion_matrix": {
+      "tn": 49865,
+      "fp": 6673,
+      "fn": 2733,
+      "tp": 2232
+    }
+  },
+  "youden_j_derived_threshold": {
+    "threshold": 0.0682855902487018,
+    "precision": 0.16313191943444044,
+    "recall": 0.7389728096676738,
+    "f1": 0.267263986013986,
+    "confusion_matrix": {
+      "tn": 37716,
+      "fp": 18822,
+      "fn": 1296,
+      "tp": 3669
+    }
+  },
+  "f1_optimal_derived_threshold": {
+    "threshold": 0.16361523570839018,
+    "precision": 0.25067385444743934,
+    "recall": 0.44954682779456195,
+    "f1": 0.3218689162881246,
+    "confusion_matrix": {
+      "tn": 49866,
+      "fp": 6672,
+      "fn": 2733,
+      "tp": 2232
+    }
+  },
+  "existing_tier_thresholds": {
+    "low": 0.08,
+    "medium": 0.1636,
+    "high": 0.25
+  },
+  "caveat": "This held-out set (clearscore_X_cal.parquet) was never used to fit the LightGBM tree ensemble, so AUC/ranking metrics above are clean out-of-sample. The same rows WERE used to fit the sigmoid calibration curve (a 2-parameter Platt scaling fit), so the Brier score and ECE for the calibrated model are mildly optimistic rather than from a fully independent set. A future retrain should use a proper 3-way train/calibration/test split."
+}

@@ -68,6 +68,7 @@ Thumbs.db
 *.xlsx
 *.xls
 *.parquet
+!clearscore_X_cal.parquet
 
 # OS temp files
 *.tmp

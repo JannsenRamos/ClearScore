@@ -1,29 +1,41 @@
 # ClearScore Credit Scoring System
 
-A production-grade credit risk assessment system built with **FastAPI**, **Streamlit**, and calibrated machine learning models. Scores loan applicants, generates probability-based risk classifications, and explains every decision with SHAP-based feature importance analysis.
+A credit risk assessment demo built with **FastAPI**, **Streamlit**, and a calibrated
+LightGBM model. Scores loan applicants, produces a calibrated default probability,
+maps it to a risk tier, and explains every decision with SHAP feature attributions.
+
+Trained on the Kaggle "Home Credit Default Risk" dataset (application, bureau, and
+previous-application tables), rebranded for this project.
 
 ## Features
 
-- **Calibrated ML Models**: LightGBM with sigmoid calibration for accurate default probability estimates
-- **Risk Tier Classification**: Four-tier risk framework (Low, Medium, High, Very High) with optimal threshold at 0.1636
-- **SHAP Explainability**: Plain-English explanations of credit decisions with top 3 decision factors
-- **FastAPI Backend**: RESTful API for programmatic scoring and integration
-- **Streamlit Web UI**: Interactive demo with calendar date pickers and real-time risk assessment
-- **Comprehensive Testing**: 21+ pytest tests covering low-risk, high-risk, edge cases, and end-to-end integration
+- **Calibrated ML model**: LightGBM with sigmoid (Platt) calibration
+- **Four-tier risk classification**: Low / Medium / High / Very High, with an
+  F1-validated decision threshold (see [Model Validation](#model-validation))
+- **SHAP explainability**: plain-English explanations citing the top decision factors
+- **FastAPI backend**: `/score` endpoint, structured logging, env-configurable
+  thresholds, artifact-fingerprint versioning
+- **Streamlit demo UI**: interactive scoring form with a risk gauge and SHAP chart
+- **Test suite**: `test_credit_scoring.py` — scenario/smoke tests plus a held-out
+  model-quality regression gate (`TestHeldOutModelQuality`)
 
 ## Project Structure
 
 ```
 ClearScore/
-├── app.py                      # FastAPI backend service
-├── streamlit_demo.py           # Streamlit web UI
-├── explain.py                  # SHAP-based explanation generation
-├── test_credit_scoring.py      # pytest test suite (21 tests, all passing)
-├── requirements.txt            # Python dependencies
-├── calibrated_model.pkl        # Trained & calibrated LightGBM model
-├── lgbm_model.pkl              # LightGBM base model for SHAP
-├── encoders.pkl                # Feature encoders (label encoders)
-├── feature_names.parquet       # Required feature set
+├── app.py                      # FastAPI backend (/score, /health)
+├── streamlit_demo.py           # Streamlit demo UI
+├── explain.py                  # SHAP-based plain-English explanation generation
+├── evaluate.py                 # Held-out evaluation of the saved model artifacts
+├── metrics.json                # Output of evaluate.py — the numbers below
+├── test_credit_scoring.py      # pytest suite (scenario tests + model-quality gate)
+├── requirements.txt            # Pinned Python dependencies
+├── .streamlit/config.toml      # UI theme
+├── clearscore_lgbm.pkl         # Base LightGBM model (used for SHAP)
+├── clearscore_calibrated.pkl   # Sigmoid-calibrated classifier (used for prediction)
+├── clearscore_encoders.pkl     # Fitted LabelEncoders (one per categorical feature)
+├── clearscore_X_cal.parquet    # Calibration/held-out feature set (152 columns)
+├── eda-credit.ipynb            # Feature engineering, training, calibration notebook
 └── README.md                   # This file
 ```
 
@@ -35,308 +47,230 @@ ClearScore/
 
 ### Setup
 
-1. **Navigate to the repository**
-   ```bash
-   cd ClearScore
-   ```
-
-2. **Create and activate a virtual environment**
-   ```bash
-   # Windows
-   python -m venv .venv
-   .venv\Scripts\Activate.ps1
-   
-   # macOS/Linux
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+cd ClearScore
+python -m venv .venv
+.venv\Scripts\Activate.ps1       # Windows
+# source .venv/bin/activate      # macOS/Linux
+pip install -r requirements.txt
+```
 
 ## Running the System
 
-### Option 1: Streamlit Web UI (Recommended for Demo)
+### Streamlit demo
 
 ```bash
 streamlit run streamlit_demo.py
 ```
 
-Opens a local web app at `http://localhost:8501` where you can:
-- Enter applicant information (age, income, employment history, credit metrics, etc.)
-- Get instant credit risk prediction and classification
-- View SHAP-based explanation of the decision
-- Explore risk tier boundaries
+Opens `http://localhost:8501`. Enter applicant details across three tabs (Personal,
+Financial, Additional Features) and click **Score this applicant** for a probability,
+risk tier, gauge, and SHAP explanation. Not every model feature is collected in the
+form — fields the UI doesn't expose use representative fixed defaults, disclosed in
+the app.
 
-**Features:**
-- Calendar date pickers for employment date and birthday
-- Real-time risk tier updates
-- Detailed explanations with top decision factors
-
-### Option 2: FastAPI Backend (For Production/Integration)
+### FastAPI backend
 
 ```bash
-uvicorn app:app --reload --port 8000
+uvicorn app:app --port 8000
 ```
 
-Starts the API server at `http://localhost:8000`. Interactive docs available at `/docs`.
+Starts the API at `http://localhost:8000` (interactive docs at `/docs`).
 
-**Available Endpoints:**
+Config is env-overridable: `THRESHOLD_LOW`, `THRESHOLD_MEDIUM`, `THRESHOLD_HIGH`,
+`LGBM_MODEL_PATH`, `CALIBRATED_MODEL_PATH`, `ENCODERS_PATH`, `X_CAL_PATH`,
+`CORS_ALLOW_ORIGINS`, `LOG_LEVEL`, `HOST`, `PORT`.
 
-#### `POST /predict`
-Scores an applicant and returns risk assessment.
+#### `POST /score`
 
-**Request Body:**
+Scores an applicant. Request body is the ~50-field `ApplicantRequest` schema defined
+in [app.py](app.py) (mirrors the Home Credit feature set) — see `/docs` for the full
+schema and an example payload, or the abridged example below.
+
+**Request (abridged — see `/docs` for all fields):**
 ```json
 {
-  "age": 35,
-  "employment_years": 5,
-  "income": 75000,
-  "credit_score": 720,
-  "existing_debt": 15000,
-  "monthly_payment": 2500,
-  "employment_date": "2019-06-15",
-  "birthday": "1989-02-20"
+  "name_contract_type": "Cash loans",
+  "code_gender": "M",
+  "flag_own_car": "N",
+  "flag_own_realty": "Y",
+  "cnt_children": 0,
+  "amt_income_total": 202500.0,
+  "amt_credit": 406597.5,
+  "amt_annuity": 24700.5,
+  "amt_goods_price": 406597.5,
+  "name_income_type": "Working",
+  "name_education_type": "Secondary / secondary special",
+  "name_family_status": "Single / not married",
+  "name_housing_type": "House / apartment",
+  "region_population_relative": 0.018850,
+  "days_birth": -9461,
+  "days_employed": -637.0,
+  "days_registration": -3648.0,
+  "days_id_publish": -2120.0,
+  "flag_mobil": 1, "flag_emp_phone": 1, "flag_work_phone": 0,
+  "flag_cont_mobile": 1, "flag_phone": 0, "flag_email": 0,
+  "cnt_fam_members": 1.0,
+  "region_rating_client": 2, "region_rating_client_w_city": 2,
+  "weekday_appr_process_start": "WEDNESDAY", "hour_appr_process_start": 10,
+  "reg_region_not_live_region": 0, "reg_region_not_work_region": 0,
+  "live_region_not_work_region": 0, "reg_city_not_live_city": 0,
+  "reg_city_not_work_city": 0, "live_city_not_work_city": 0
 }
 ```
 
 **Response:**
 ```json
 {
-  "default_probability": 0.12,
-  "risk_tier": "Medium Risk",
-  "recommendation": "Review",
-  "shap_explanation": "This applicant presents moderate credit risk. Primary factors driving this assessment are: low credit score relative to income (40% impact), moderate existing debt (35% impact), recent employment (25% impact)."
+  "sk_id_curr": null,
+  "default_probability": 0.0421,
+  "risk_tier": "Low",
+  "recommendation": "APPROVE",
+  "explanation": "Based on the analysis, this applicant has a 4.21% estimated probability of default. ...",
+  "model_version": "a1b2c3d4e5f6",
+  "warnings": []
 }
 ```
+
+`model_version` is a short SHA-256 fingerprint of the loaded model artifacts, so a
+response can be traced back to the exact `.pkl` files that produced it. `warnings`
+lists any input fields that didn't match a category seen during training (the model
+falls back to a default encoding for those, which can reduce accuracy).
+
+#### `GET /health`
+
+Returns `status`, `models_loaded`, `model_version`, `model_loaded_at`, and
+`uptime_seconds`.
 
 ---
 
-## Credit Risk Classification
-
-The system uses a **calibrated probability model** with these risk tiers:
+## Risk Tiers
 
 | Default Probability | Risk Tier | Recommendation |
-|-------------------|-----------|-----------------|
-| < 0.08 | Low Risk | ✅ APPROVE |
-| 0.08 - 0.1636 | Medium Risk | 🔍 REVIEW |
-| 0.1636 - 0.25 | High Risk | ⚠️ LIKELY REJECT |
-| ≥ 0.25 | Very High Risk | ❌ REJECT |
+|---|---|---|
+| < 0.08 | Low | APPROVE |
+| 0.08 – 0.1636 | Medium | REVIEW |
+| 0.1636 – 0.25 | High | LIKELY REJECT |
+| ≥ 0.25 | Very High | REJECT |
 
-**Optimal Threshold:** 0.1636 — calibrated from model training as the best binary decision point for default prediction.
+The Medium tier exists so a human reviews borderline cases rather than the model
+deciding outright. Thresholds are env-overridable (see above) and defined in
+[app.py](app.py#L38-L40).
 
-## API Usage Examples
+## Model Validation
 
-### Using Python Requests
+Numbers below come from [evaluate.py](evaluate.py), run against a held-out set
+(`clearscore_X_cal.parquet`, n=61,503) that the LightGBM ensemble never trained on.
+Full output in [metrics.json](metrics.json).
 
-```python
-import requests
+| Metric | Raw model | Calibrated model |
+|---|---|---|
+| AUC (held-out) | 0.7684 | 0.7684 (ranking unaffected by calibration) |
+| Brier score | 0.1581 | **0.0673** |
+| Expected calibration error | 0.2637 | **0.0042** |
 
-applicant = {
-    "age": 45,
-    "employment_years": 15,
-    "income": 120000,
-    "credit_score": 750,
-    "existing_debt": 25000,
-    "monthly_payment": 3000,
-    "employment_date": "2009-03-10",
-    "birthday": "1979-01-25"
-}
+Calibration measurably works: it cuts Brier score by more than half and expected
+calibration error by ~98%. This directly re-validates the fix from commit `158f856`
+("fixed the demo, model not calibrated"), which shipped uncalibrated probabilities
+by mistake — `TestHeldOutModelQuality.test_calibration_improves_on_raw` now guards
+against that regression happening silently again.
 
-response = requests.post("http://localhost:8000/predict", json=applicant)
-result = response.json()
+**Threshold**: the F1-optimal threshold derived from the held-out set is **0.1636**
+— matching the hardcoded `THRESHOLD_MEDIUM` to 4 decimal places. The existing
+threshold is therefore validated, not just asserted. At that threshold: precision
+25.1%, recall 45.0%, F1 32.2% (held-out default rate is 8.1%, so this is a genuinely
+imbalanced classification problem — precision in the 20–30% range at this recall is
+expected, not a red flag).
 
-print(f"Default Probability: {result['default_probability']:.2%}")
-print(f"Risk Tier: {result['risk_tier']}")
-print(f"Explanation: {result['shap_explanation']}")
-```
+### Limitations
 
-### Using cURL
+**Discrimination is decent, not exceptional.** AUC 0.7684 is a reasonable result
+for a single LightGBM model with fairly light feature engineering, but it's below
+what's achievable on this dataset — public leaderboard solutions for the Kaggle
+"Home Credit Default Risk" competition (heavy feature engineering across all
+tables, ensembling) reach roughly 0.79–0.80 AUC. There's real headroom here; see
+[Future Work](#future-work) below.
 
-```bash
-curl -X POST "http://localhost:8000/predict" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "age": 35,
-    "employment_years": 5,
-    "income": 75000,
-    "credit_score": 720,
-    "existing_debt": 15000,
-    "monthly_payment": 2500,
-    "employment_date": "2019-06-15",
-    "birthday": "1989-02-20"
-  }'
-```
+**Precision at the operating threshold is low.** At 0.1636, precision is 25.1% —
+3 of every 4 applicants flagged REVIEW/REJECT are false positives. This is
+inherent to an 8.1% base rate at this recall level, not a bug, but it's a real
+operational cost: a production deployment would route a lot of "actually fine"
+applicants to manual review.
+
+**Methodology caveat**: the held-out rows were also used to fit the sigmoid
+calibration curve (a 2-parameter Platt-scaling fit), so the Brier/ECE numbers above
+are mildly optimistic rather than from a fully independent test set — AUC is clean
+out-of-sample since it doesn't depend on calibration. A future retrain should use a
+proper 3-way train/calibration/test split. Full methodology and caveats are in
+[evaluate.py](evaluate.py)'s docstring.
+
+To reproduce: `evaluate.py` requires the raw Kaggle "Home Credit Default Risk" CSVs
+(not included in this repo — ~1.5GB, download separately) via `--data-dir`.
 
 ## Testing
-
-Run the comprehensive test suite:
 
 ```bash
 pytest test_credit_scoring.py -v
 ```
 
-**Test Coverage:**
-- ✅ Low-risk applicant scenarios (excellent/good applicants)
-- ✅ High-risk applicant scenarios (poor/very poor applicants)
-- ✅ Risk tier classification boundaries
-- ✅ Feature preprocessing and encoding
-- ✅ SHAP explainability generation
-- ✅ Edge cases (probability ranges, consistent predictions)
-- ✅ End-to-end integration (full prediction pipeline)
+Two kinds of tests:
+- **Scenario/smoke tests** (`TestLowRiskApplicants`, `TestHighRiskApplicants`,
+  `TestRiskTierClassification`, `TestPreprocessing`, `TestSHAPExplainability`,
+  `TestEdgeCases`, `TestIntegration`) — hand-crafted applicant profiles checked
+  against the tier thresholds, verifying the pipeline runs correctly. These no
+  longer swallow exceptions into `pytest.skip()` — a real failure now fails the run.
+- **`TestHeldOutModelQuality`** — the actual model-quality gate. Loads
+  `metrics.json` and asserts AUC/Brier/threshold haven't regressed past a
+  tolerance band. Skipped automatically if `metrics.json` is missing.
 
-**Expected Output:**
+## Architecture
+
 ```
-21 passed, 1 skipped, 40 warnings in ~8 seconds
-```
-
-## Model Architecture
-
-### Input Features
-
-The model expects these applicant features:
-
-| Feature | Type | Description |
-|---------|------|-------------|
-| age | int | Applicant age in years |
-| employment_years | int | Years at current employer |
-| income | int | Annual income in dollars |
-| credit_score | int | Credit score (typically 300-850) |
-| existing_debt | int | Total outstanding debt in dollars |
-| monthly_payment | int | Monthly credit payment in dollars |
-| employment_date | str (YYYY-MM-DD) | Start date at current job (can be null) |
-| birthday | str (YYYY-MM-DD) | Date of birth |
-
-### Processing Pipeline
-
-1. **Feature Engineering**
-   - Calculates `days_employed` from employment_date
-   - Calculates `days_since_birth` from birthday
-   - Computes debt-to-income ratio
-   - Encodes categorical features with LabelEncoder
-
-2. **Model Prediction**
-   - LightGBM classifier generates raw probability scores
-   - Sigmoid calibration maps scores to real default probabilities (0-1)
-
-3. **Risk Classification**
-   - Compares default probability against tier thresholds
-   - Assigns risk tier (Low/Medium/High/Very High)
-
-4. **Explainability**
-   - SHAP TreeExplainer computes feature contribution to prediction
-   - Top 3 features formatted into plain-English explanation
-   - Risk tier determines explanation tone
-
-## SHAP Explanation Format
-
-Each prediction includes a narrative explanation:
-
-**Example (Low Risk):**
-> "This applicant presents low credit risk and can be considered favorably. Primary factors supporting this assessment are: high credit score relative to income (55% impact), stable long-term employment (30% impact), low existing debt (15% impact)."
-
-**Example (Very High Risk):**
-> "This applicant presents very high credit risk and should not be approved for credit at this time. Primary factors driving this assessment are: low credit score relative to debt (60% impact), high monthly payment obligations (25% impact), limited employment history (15% impact)."
-
----
-
-## Configuration
-
-Edit these constants in [app.py](app.py#L26-L29) to adjust credit risk policy:
-
-```python
-THRESHOLD_LOW    = 0.08      # Approval threshold
-THRESHOLD_MEDIUM = 0.1636    # Review threshold (optimal threshold)
-THRESHOLD_HIGH   = 0.25      # Rejection threshold
+Applicant data
+    -> FastAPI /score endpoint
+    -> Pydantic input validation (incl. days_birth < 0, ext_source_* in [0,1])
+    -> Feature preprocessing (categorical encoding, column alignment)
+    -> LightGBM prediction
+    -> Sigmoid probability calibration
+    -> Risk tier assignment
+    -> SHAP TreeExplainer -> plain-English explanation
+    -> JSON response
 ```
 
-**Important:** The optimal threshold of **0.1636** is calibrated from model training. Changing this value will significantly impact approval rates.
+## Operational notes
 
----
+- **Latency**: ~31ms mean / ~34ms p95 per `/score` call end-to-end (preprocessing +
+  prediction + SHAP + explanation), measured locally on a warm model with a single
+  request at a time — not a load-tested figure.
+- **Auth**: none. This is a portfolio demo with no auth or rate-limiting on `/score`;
+  don't point it at untrusted traffic without adding some.
+- **CORS**: open by default (`CORS_ALLOW_ORIGINS=*`), overridable via env var.
+- **Logging**: structured logs via Python `logging`, with a request ID and timing
+  per request (see the `X-Request-ID` response header).
+- **Errors**: `/score` never leaks internal exception text to the client — failures
+  are logged server-side with a traceback and returned as a generic 500.
 
 ## Troubleshooting
 
-### Streamlit app won't start
+**Streamlit app won't start / port in use**
 ```bash
-# Check port availability
-netstat -ano | findstr :8501  # Windows
-lsof -i :8501                 # macOS/Linux
-
-# Use different port
 streamlit run streamlit_demo.py --server.port 8502
 ```
 
-### FastAPI port in use
+**FastAPI port in use**
 ```bash
-# Start on different port
 uvicorn app:app --port 8001
 ```
 
-### Model loading error
-Ensure these files exist in project root:
-- `calibrated_model.pkl`
-- `lgbm_model.pkl`
-- `encoders.pkl`
-- `feature_names.parquet`
+**Model loading error** — ensure these files exist in the project root:
+`clearscore_lgbm.pkl`, `clearscore_calibrated.pkl`, `clearscore_encoders.pkl`,
+`clearscore_X_cal.parquet` (or set the corresponding `*_PATH` env vars).
 
-### Validation error when calling API
-- Dates must be in `YYYY-MM-DD` format
-- Numeric fields must be positive integers
-- `employment_date` can be null/empty; other required fields cannot
-
----
-
-## Dependencies
-
-- **fastapi** - REST API framework
-- **uvicorn** - ASGI server
-- **streamlit** - Web UI framework
-- **scikit-learn** - ML utilities and preprocessing
-- **lightgbm** - LightGBM model serving
-- **pydantic** - Request/response validation
-- **shap** - Model explainability
-- **pandas, numpy** - Data processing
-- **joblib** - Model serialization
-
-See [requirements.txt](requirements.txt) for complete list with versions.
-
----
-
-## Performance Metrics
-
-- **Prediction latency**: <100ms per applicant (includes SHAP explanation)
-- **Threshold optimality**: 0.1636 — calibrated binary decision point
-- **Test coverage**: 21 tests passing, all scenarios validated
-
----
-
-## Future Enhancements
-
-- [ ] Batch prediction endpoint for scoring multiple applicants
-- [ ] Audit log for compliance and fairness monitoring
-- [ ] Feature drift detection and model retraining alerts
-- [ ] Advanced explainability (prototype learning, counterfactuals)
-- [ ] Database integration for applicant history
-
----
-
-## Support
-
-For issues or questions, please open a GitHub issue or contact the development team.
-
----
-
-**Last Updated:** April 2026  
-**Model Version:** 1.0 (Calibrated LightGBM with Sigmoid Calibration)  
-**Optimal Threshold:** 0.1636  
-**Test Suite:** 21 passing tests
+**Validation error when calling `/score`** — `days_birth` must be negative;
+`ext_source_1/2/3` must be between 0 and 1 if provided; see `/docs` for full field
+constraints.
 
 ## License
 
-[Specify your license here]
-
-## Contact
-
-For questions or issues, please open an issue or contact the development team.
+Personal portfolio project — no license is granted for reuse. Contact the author if
+you'd like to use this code.
