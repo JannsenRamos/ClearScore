@@ -205,12 +205,19 @@ if page == "Score Applicant":
         col1, col2 = st.columns(2)
 
         with col1:
-            code_gender = st.selectbox("Gender", options=["M", "F"], key="gender")
-            cnt_children = st.number_input("Number of children", min_value=0, max_value=20, value=0)
+            code_gender = st.selectbox(
+                "Gender", options=["M", "F"], key="gender",
+                help="Applicant's gender, as recorded on the application.",
+            )
+            cnt_children = st.number_input(
+                "Number of children", min_value=0, max_value=20, value=0,
+                help="Number of children the applicant has.",
+            )
             name_family_status = st.selectbox(
                 "Family status",
                 options=["Single / not married", "Married", "Separated", "Divorced", "De facto union", "Widowed"],
                 key="family_status",
+                help="Applicant's marital/family status.",
             )
 
         with col2:
@@ -218,7 +225,8 @@ if page == "Score Applicant":
                 "Birthday",
                 value=date(1998, 1, 1),
                 max_value=date.today(),
-                help="Select your date of birth",
+                help="Date of birth — used to calculate the applicant's age at "
+                     "application, one of the model's inputs.",
             )
             days_birth = -int((date.today() - birthday).days)
 
@@ -226,8 +234,12 @@ if page == "Score Applicant":
                 "Education level",
                 options=["Secondary / secondary special", "Higher education", "Incomplete higher", "Lower secondary", "Academic degree"],
                 key="education",
+                help="Highest level of education the applicant has completed.",
             )
-            cnt_fam_members = st.number_input("Number of family members", min_value=1, max_value=10, value=1)
+            cnt_fam_members = st.number_input(
+                "Number of family members", min_value=1, max_value=10, value=1,
+                help="Total people in the applicant's household, including the applicant.",
+            )
 
     with tab2:
         st.subheader("Financial information")
@@ -239,18 +251,22 @@ if page == "Score Applicant":
                 min_value=0,
                 value=202500,
                 step=10000,
-                help="Total household income",
+                help="Total household income.",
             )
             amt_credit = st.number_input(
-                "Loan amount requested", min_value=0, value=406597, step=10000
+                "Loan amount requested", min_value=0, value=406597, step=10000,
+                help="The total credit amount being requested for this loan.",
             )
 
         with col2:
             amt_annuity = st.number_input(
-                "Loan annuity", min_value=0, value=24700, step=1000
+                "Loan annuity", min_value=0, value=24700, step=1000,
+                help="The fixed periodic (annuity-style) repayment amount for this loan.",
             )
             amt_goods_price = st.number_input(
-                "Price of goods", min_value=0, value=406597, step=10000
+                "Price of goods", min_value=0, value=406597, step=10000,
+                help="For a consumer loan, the price of the goods being financed. "
+                     "Often close to the loan amount.",
             )
 
         col1, col2 = st.columns(2)
@@ -259,10 +275,13 @@ if page == "Score Applicant":
                 "Income source",
                 options=["Working", "Commercial associate", "Pensioner", "State servant", "Student"],
                 key="income_type",
+                help="Where the applicant's income comes from.",
             )
         with col2:
             name_contract_type = st.selectbox(
-                "Contract type", options=["Cash loans", "Revolving loans"], key="contract_type"
+                "Contract type", options=["Cash loans", "Revolving loans"], key="contract_type",
+                help="Cash loans are a lump-sum installment loan; revolving loans "
+                     "work like a credit line you draw down and repay repeatedly.",
             )
 
     with tab3:
@@ -270,19 +289,47 @@ if page == "Score Applicant":
         col1, col2, col3 = st.columns(3)
 
         with col1:
-            flag_own_car = st.selectbox("Owns a car?", options=["Y", "N"], key="own_car")
-            flag_own_realty = st.selectbox("Owns real estate?", options=["Y", "N"], key="own_realty")
-            flag_mobil = st.checkbox("Has a mobile phone", value=True)
+            flag_own_car = st.selectbox(
+                "Owns a car?", options=["Y", "N"], key="own_car",
+                help="Whether the applicant owns a car.",
+            )
+            flag_own_realty = st.selectbox(
+                "Owns real estate?", options=["Y", "N"], key="own_realty",
+                help="Whether the applicant owns a house or flat.",
+            )
+            flag_mobil = st.checkbox(
+                "Has a mobile phone", value=True,
+                help="Whether the applicant provided a mobile phone number.",
+            )
 
         with col2:
-            flag_emp_phone = st.checkbox("Has an employment phone", value=True)
-            flag_work_phone = st.checkbox("Has a work phone", value=False)
-            flag_email = st.checkbox("Has an email on file", value=False)
+            flag_emp_phone = st.checkbox(
+                "Has an employment phone", value=True,
+                help="Whether the applicant provided a phone number for their employer.",
+            )
+            flag_work_phone = st.checkbox(
+                "Has a work phone", value=False,
+                help="Whether the applicant provided a work-related contact phone number.",
+            )
+            flag_email = st.checkbox(
+                "Has an email on file", value=False,
+                help="Whether the applicant provided an email address.",
+            )
 
         with col3:
-            flag_cont_mobile = st.checkbox("Mobile phone is reachable", value=True)
-            flag_phone = st.checkbox("Has a home phone", value=False)
-            has_employment = st.checkbox("Has employment history", value=True)
+            flag_cont_mobile = st.checkbox(
+                "Mobile phone is reachable", value=True,
+                help="Whether the applicant's mobile phone number could actually be reached.",
+            )
+            flag_phone = st.checkbox(
+                "Has a home phone", value=False,
+                help="Whether the applicant provided a home phone number.",
+            )
+            has_employment = st.checkbox(
+                "Has employment history", value=True,
+                help="Whether the applicant is currently employed. If unchecked, "
+                     "employment length is left unknown rather than assumed to be zero.",
+            )
 
             if has_employment:
                 employment_start_date = st.date_input(
@@ -298,14 +345,20 @@ if page == "Score Applicant":
         col1, col2, col3 = st.columns(3)
         with col1:
             region_population_relative = st.slider(
-                "Relative region population", min_value=0.0, max_value=1.0, value=0.018850
+                "Relative region population", min_value=0.0, max_value=1.0, value=0.018850,
+                help="Normalized population density of the region the applicant lives "
+                     "in — a higher value means a more densely populated region.",
             )
         with col2:
             region_rating_client = st.number_input(
-                "Region rating", min_value=1, max_value=4, value=2
+                "Region rating", min_value=1, max_value=4, value=2,
+                help="Home Credit's own rating of the applicant's region (1 = best).",
             )
         with col3:
-            weekday_number = st.slider("Weekday application", min_value=0, max_value=6, value=3)
+            weekday_number = st.slider(
+                "Weekday application", min_value=0, max_value=6, value=3,
+                help="Day of the week the loan application is being submitted.",
+            )
             weekday_map = {0: "MONDAY", 1: "TUESDAY", 2: "WEDNESDAY", 3: "THURSDAY", 4: "FRIDAY", 5: "SATURDAY", 6: "SUNDAY"}
             weekday_appr_process_start = weekday_map[weekday_number]
             st.caption(f"Selected: {weekday_appr_process_start}")
