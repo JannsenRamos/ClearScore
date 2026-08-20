@@ -417,25 +417,27 @@ class TestRiskTierClassification:
         assert map_to_risk_tier(0.08)[0] == "Medium"
     
     def test_threshold_medium_boundary(self):
-        """Test Medium risk boundary (0.08 - 0.1636)."""
+        """Test Medium risk boundary (0.08 - THRESHOLD_MEDIUM)."""
         assert map_to_risk_tier(0.08)[0] == "Medium"
-        assert map_to_risk_tier(0.1636)[0] == "High"
-    
+        assert map_to_risk_tier(THRESHOLD_MEDIUM)[0] == "High"
+
     def test_threshold_high_boundary(self):
-        """Test High risk boundary (0.1636 - 0.25)."""
-        assert map_to_risk_tier(0.1636)[0] == "High"
+        """Test High risk boundary (THRESHOLD_MEDIUM - 0.25)."""
+        assert map_to_risk_tier(THRESHOLD_MEDIUM)[0] == "High"
         assert map_to_risk_tier(0.25)[0] == "Very High"
-    
+
     def test_threshold_very_high_boundary(self):
         """Test Very High risk boundary (> 0.25)."""
         assert map_to_risk_tier(0.25)[0] == "Very High"
         assert map_to_risk_tier(0.50)[0] == "Very High"
-    
+
     def test_optimal_threshold_is_medium_boundary(self):
-        """Verify optimal threshold (0.1636) is the Medium->High boundary."""
-        assert THRESHOLD_MEDIUM == 0.1636, \
-            f"Expected THRESHOLD_MEDIUM = 0.1636, got {THRESHOLD_MEDIUM}"
-        assert map_to_risk_tier(0.1636)[0] == "High"
+        """THRESHOLD_MEDIUM should always be the Medium->High boundary,
+        whatever value evaluate.py's F1-optimal derivation currently sets it
+        to — this checks the boundary logic, not a specific number."""
+        assert THRESHOLD_LOW < THRESHOLD_MEDIUM < THRESHOLD_HIGH, \
+            f"Thresholds out of order: LOW={THRESHOLD_LOW}, MEDIUM={THRESHOLD_MEDIUM}, HIGH={THRESHOLD_HIGH}"
+        assert map_to_risk_tier(THRESHOLD_MEDIUM)[0] == "High"
 
 
 # =========================================================================
@@ -661,3 +663,147 @@ class TestHeldOutModelQuality:
         assert abs(THRESHOLD_MEDIUM - f1_optimal) < 0.01, \
             f"THRESHOLD_MEDIUM ({THRESHOLD_MEDIUM}) has drifted from the " \
             f"F1-optimal held-out threshold ({f1_optimal:.4f})"
+
+
+# =========================================================================
+# TESTS: MONOTONICITY (regression gate for the loan-amount inversion defect)
+#
+# A diagnostic sweep found the pre-retrain model's response to raw loan
+# amount was not just noisy but backwards: when EXT_SOURCE was already bad,
+# a BIGGER loan scored as SAFER. Root cause: no engineered credit/income
+# ratio, so LightGBM had to infer the ratio implicitly from two separate raw
+# columns and extrapolated badly on combinations sparse in training data.
+# The fix (features.py: add_ratio_features + train.py: monotone_constraints
+# on the ratio/ext_source columns) is validated here two ways:
+#   1. Directly at the feature-matrix level — what monotone_constraints
+#      structurally guarantees, isolated from any raw-column confounding.
+#   2. Through the same realistic-applicant sweep that surfaced the defect,
+#      so a regression in the demo's actual behavior would be caught even if
+#      it came from an unconstrained raw column instead.
+# =========================================================================
+
+def _baseline_applicant_kwargs():
+    return dict(
+        name_contract_type="Cash loans",
+        code_gender="M",
+        flag_own_car="N",
+        flag_own_realty="Y",
+        cnt_children=0,
+        amt_income_total=180000.0,
+        amt_credit=500000.0,
+        amt_annuity=25000.0,
+        amt_goods_price=500000.0,
+        name_income_type="Working",
+        name_education_type="Secondary / secondary special",
+        name_family_status="Married",
+        name_housing_type="House / apartment",
+        region_population_relative=0.02,
+        days_birth=-13000,
+        days_employed=-1500.0,
+        days_registration=-2000.0,
+        days_id_publish=-2000.0,
+        flag_mobil=1, flag_emp_phone=1, flag_work_phone=0,
+        flag_cont_mobile=1, flag_phone=0, flag_email=0,
+        cnt_fam_members=2.0,
+        region_rating_client=2, region_rating_client_w_city=2,
+        weekday_appr_process_start="WEDNESDAY", hour_appr_process_start=10,
+        reg_region_not_live_region=0, reg_region_not_work_region=0,
+        live_region_not_work_region=0, reg_city_not_live_city=0,
+        reg_city_not_work_city=0, live_city_not_work_city=0,
+        ext_source_1=0.5, ext_source_2=0.5, ext_source_3=0.5,
+    )
+
+
+class TestMonotonicity:
+    """Regression gate for the ratio-feature / monotone-constraint fix."""
+
+    def test_credit_income_ratio_monotonic_isolated(self, models):
+        """Directly what monotone_constraints guarantees: varying
+        CREDIT_INCOME_RATIO alone, holding every other feature fixed, must
+        produce a non-decreasing raw model score. Tested on the raw LightGBM
+        model (the direct target of the constraint) rather than the
+        calibrated model."""
+        base = pd.DataFrame([{col: np.nan for col in models["features"]}])
+        for col in ("EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3"):
+            if col in base.columns:
+                base[col] = 0.5
+
+        ratios = [0.5, 1.0, 2.0, 3.0, 5.0, 8.0, 12.0]
+        probs = []
+        for r in ratios:
+            row = base.copy()
+            row["CREDIT_INCOME_RATIO"] = r
+            probs.append(float(models["lgbm"].predict_proba(row)[0, 1]))
+
+        assert all(probs[i] <= probs[i + 1] + 1e-9 for i in range(len(probs) - 1)), (
+            f"CREDIT_INCOME_RATIO is not monotonically non-decreasing despite "
+            f"monotone_constraints — constraint may not be wired correctly: {probs}"
+        )
+
+    def test_ext_source_monotonic_isolated(self, models):
+        """Same check for EXT_SOURCE_1, constrained decreasing (higher score
+        -> lower risk)."""
+        base = pd.DataFrame([{col: np.nan for col in models["features"]}])
+        if "CREDIT_INCOME_RATIO" in base.columns:
+            base["CREDIT_INCOME_RATIO"] = 2.5
+        for col in ("EXT_SOURCE_2", "EXT_SOURCE_3"):
+            if col in base.columns:
+                base[col] = 0.5
+
+        scores = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]
+        probs = []
+        for s in scores:
+            row = base.copy()
+            row["EXT_SOURCE_1"] = s
+            probs.append(float(models["lgbm"].predict_proba(row)[0, 1]))
+
+        assert all(probs[i] >= probs[i + 1] - 1e-9 for i in range(len(probs) - 1)), (
+            f"EXT_SOURCE_1 is not monotonically non-increasing despite "
+            f"monotone_constraints: {probs}"
+        )
+
+    def test_amt_credit_no_inversion_with_bad_ext_source(self, models):
+        """The specific defect found in the diagnostic sweep: with a bad
+        ext_source, increasing the loan amount used to make predicted risk go
+        DOWN. Post-fix, the highest loan amount must not score safer than the
+        lowest — allows intermediate noise from unconstrained raw columns,
+        but the endpoints must be in the right order."""
+        credits = [200000, 400000, 600000, 800000, 1000000, 1400000, 1800000]
+        probs = []
+        for credit in credits:
+            kwargs = _baseline_applicant_kwargs()
+            kwargs["ext_source_1"] = kwargs["ext_source_2"] = kwargs["ext_source_3"] = 0.15
+            kwargs["amt_credit"] = credit
+            kwargs["amt_goods_price"] = credit
+            applicant = ApplicantRequest(**kwargs)
+            X = preprocess_applicant(applicant)
+            probs.append(float(models["calibrated"].predict_proba(X)[0, 1]))
+
+        assert probs[-1] >= probs[0], (
+            f"A larger loan (credit={credits[-1]}) scored safer than a smaller "
+            f"one (credit={credits[0]}) with a bad ext_source — the inversion "
+            f"defect appears to have returned: {list(zip(credits, probs))}"
+        )
+
+    def test_fixed_ratio_scaled_income_is_stable(self, models):
+        """Holding credit/income at a fixed 3x ratio while scaling both up
+        together should produce roughly stable risk if the model has learned
+        a scale-invariant ratio. Allows some spread (real models won't be
+        perfectly flat) but catches the wild swings seen pre-fix."""
+        probs = []
+        for income in [40000, 80000, 120000, 180000, 250000, 350000, 500000, 700000]:
+            kwargs = _baseline_applicant_kwargs()
+            kwargs["amt_income_total"] = income
+            kwargs["amt_credit"] = income * 3
+            kwargs["amt_goods_price"] = income * 3
+            kwargs["amt_annuity"] = income * 3 / 15
+            applicant = ApplicantRequest(**kwargs)
+            X = preprocess_applicant(applicant)
+            probs.append(float(models["calibrated"].predict_proba(X)[0, 1]))
+
+        spread = max(probs) - min(probs)
+        assert spread < 0.15, (
+            f"Probability at a fixed 3x credit/income ratio varies by "
+            f"{spread:.4f} across income scale — the model doesn't appear to "
+            f"have learned a stable ratio relationship: {probs}"
+        )

@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from explain import generate_explanation
+from features import add_ratio_features
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -33,11 +34,12 @@ logger = logging.getLogger("clearscore")
 # =========================================================================
 # CONFIG
 # Risk-tier thresholds and artifact paths are env-overridable so ops can
-# change them without editing code. Defaults match the values validated in
-# evaluate.py (see metrics.json / README for how 0.1636 was derived).
+# change them without editing code. THRESHOLD_MEDIUM matches the F1-optimal
+# threshold derived in evaluate.py on the held-out test set (see metrics.json
+# / README). LOW and HIGH are business-rule boundaries, not data-derived.
 # =========================================================================
 THRESHOLD_LOW = float(os.getenv("THRESHOLD_LOW", "0.08"))
-THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1636"))
+THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1898"))
 THRESHOLD_HIGH = float(os.getenv("THRESHOLD_HIGH", "0.25"))
 
 LGBM_MODEL_PATH = os.getenv("LGBM_MODEL_PATH", "clearscore_lgbm.pkl")
@@ -324,11 +326,14 @@ def preprocess_applicant(applicant: ApplicantRequest) -> pd.DataFrame:
 
     Steps:
     1. Convert to dict and uppercase all column names (match training schema)
-    2. Apply saved LabelEncoders to categorical columns
+    2. Compute the same credit/annuity/income ratio features used in training
+       — the applicant already provides every input these need, so there's
+       no reason to leave them NaN at inference time
+    3. Apply saved LabelEncoders to categorical columns
        — handles missing and unseen values gracefully
-    3. Reindex to the exact 152-column order the model expects
+    4. Reindex to the exact column order the model expects
        — columns not provided by the applicant become NaN (correct behavior)
-    4. Convert all columns to numeric dtypes (required by LightGBM)
+    5. Convert all columns to numeric dtypes (required by LightGBM)
 
     Important: Do NOT fillna(0) anywhere in this function.
     NaN is semantically meaningful — LightGBM learned from NaN patterns during
@@ -337,6 +342,7 @@ def preprocess_applicant(applicant: ApplicantRequest) -> pd.DataFrame:
     """
     data = {k.upper(): [v] for k, v in applicant.model_dump().items()}
     df = pd.DataFrame(data)
+    df = add_ratio_features(df)
 
     for col, encoder in encoders.items():
         if col in df.columns:
