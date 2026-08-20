@@ -1,14 +1,0 @@
-NAME_INCOME_TYPE -> Clients income type (businessman, working, maternity leave,)
-NAME_CONTRACT_TYPE -> Identification if loan is cash or revolving
-FLAG_OWN_CAR -> Flag if the client owns a car
-FLAG_OWN_REALTY -> Flag if client owns a house or flat
-FLAG_MOBIL -> Did client provide mobile phone (1=YES, 0=NO)
-FLAG_EMP_PHONE -> Did client provide work phone (1=YES, 0=NO)
-FLAG_WORK_PHONE -> Did client provide home phone (1=YES, 0=NO)
-FLAG_EMAIL -> Did client provide email (1=YES, 0=NO)
-FLAG_CONT_MOBILE -> Was mobile phone reachable (1=YES, 0=NO)
-FLAG_PHONE -> Did client provide home phone (1=YES, 0=NO)
-DAYS_EMPLOYED -> How many days before the application the person started current employment
-REGION_POPULATION_RELATIVE -> Normalized population of region where client lives (higher number means the client lives in more populated region)
-REGION_RATING_CLIENT -> Our rating of the region where client lives (1,2,3)
-WEEKDAY_APPR_PROCESS_START -> On which day of the week did the client apply for the loan
