@@ -150,12 +150,23 @@ def add_ratio_features(df: pd.DataFrame) -> pd.DataFrame:
     """Explicit credit/annuity/income ratios. Applied both at training time
     (here) and at inference time (app.py's preprocess_applicant) so the live
     demo actually benefits from the same signal the model was trained and
-    monotonic-constrained on — not just an offline-only feature."""
+    monotonic-constrained on — not just an offline-only feature.
+
+    Deliberately does NOT include an annuity/credit ratio. It was tried and
+    dropped: even unconstrained, the model kept naturally learning that a
+    lower annuity/credit ratio (a bigger loan against the same payment size,
+    implying a longer term) predicts lower risk — plausible on its own, but
+    it fights AMT_CREDIT's constraint whenever annuity is held fixed while
+    credit grows (a realistic demo interaction), reintroducing the exact
+    "bigger loan scores safer" inversion this feature set exists to fix.
+    Rather than guess at a constraint direction for an admittedly ambiguous
+    feature, it's excluded so it can't undermine the two features that do
+    have a clear, defensible direction (CREDIT_INCOME_RATIO,
+    ANNUITY_INCOME_RATIO)."""
     df = df.copy()
     df["CREDIT_INCOME_RATIO"] = df["AMT_CREDIT"] / df["AMT_INCOME_TOTAL"].replace(0, np.nan)
     df["ANNUITY_INCOME_RATIO"] = df["AMT_ANNUITY"] / df["AMT_INCOME_TOTAL"].replace(0, np.nan)
     df["CREDIT_GOODS_RATIO"] = df["AMT_CREDIT"] / df["AMT_GOODS_PRICE"].replace(0, np.nan)
-    df["ANNUITY_CREDIT_RATIO"] = df["AMT_ANNUITY"] / df["AMT_CREDIT"].replace(0, np.nan)
     return df
 
 
@@ -194,17 +205,28 @@ def build_features(
 # app.py's preprocess_applicant and train.py stay in agreement about which
 # features these are.
 #
-# AMT_CREDIT/AMT_ANNUITY are included alongside their ratios deliberately:
-# constraining only CREDIT_INCOME_RATIO wasn't enough — a first attempt found
-# that holding income fixed while sweeping AMT_CREDIT still inverted (a
-# bigger loan scoring safer), because the unconstrained raw AMT_CREDIT column
-# moved in lockstep with the constrained ratio and the tree could still split
-# on the raw column to route around the constraint. If two features that move
-# together are both constrained non-decreasing, the composite path is
-# guaranteed non-decreasing — that's what closes the gap.
+# Every raw amount that feeds a constrained ratio is constrained alongside
+# it, deliberately: constraining only the ratios wasn't enough. A first
+# attempt (ratios only) still inverted when AMT_CREDIT moved in lockstep with
+# CREDIT_INCOME_RATIO (income held fixed), because the tree could split on
+# the unconstrained raw column to route around the ratio's constraint. Adding
+# AMT_CREDIT/AMT_ANNUITY fixed that specific path, but a second attempt still
+# inverted when AMT_GOODS_PRICE moved in lockstep with AMT_CREDIT (a
+# realistic case — the demo form lets a user raise both together) via
+# CREDIT_GOODS_RATIO. If every raw amount that can move together with a
+# constrained ratio is itself constrained the same direction, the composite
+# path is guaranteed non-decreasing regardless of which combination of
+# fields a user changes at once.
+#
+# An annuity/credit ratio was tried here too (constrained, then
+# unconstrained) and dropped entirely — see add_ratio_features' docstring for
+# why: even unconstrained, the model kept naturally learning a direction that
+# fights AMT_CREDIT's constraint on the exact "credit grows, annuity fixed"
+# path a real demo user can trigger, so it's not part of the feature set at
+# all rather than left in as an unresolved source of the same inversion.
 MONOTONE_INCREASING = {
-    "CREDIT_INCOME_RATIO", "ANNUITY_INCOME_RATIO", "ANNUITY_CREDIT_RATIO",
-    "AMT_CREDIT", "AMT_ANNUITY",
+    "CREDIT_INCOME_RATIO", "ANNUITY_INCOME_RATIO", "CREDIT_GOODS_RATIO",
+    "AMT_CREDIT", "AMT_ANNUITY", "AMT_GOODS_PRICE",
 }
 MONOTONE_DECREASING = {"EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3"}
 

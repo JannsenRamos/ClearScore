@@ -39,7 +39,7 @@ logger = logging.getLogger("clearscore")
 # / README). LOW and HIGH are business-rule boundaries, not data-derived.
 # =========================================================================
 THRESHOLD_LOW = float(os.getenv("THRESHOLD_LOW", "0.08"))
-THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1898"))
+THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1701"))
 THRESHOLD_HIGH = float(os.getenv("THRESHOLD_HIGH", "0.25"))
 
 LGBM_MODEL_PATH = os.getenv("LGBM_MODEL_PATH", "clearscore_lgbm.pkl")
