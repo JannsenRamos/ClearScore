@@ -1,5 +1,5 @@
 """
-Reproducible training entry point for ClearScore.
+Reproducible training entry point for Explainable Credit Scorer.
 
 Rebuilds features via features.py (adds the 4 previously-unused Home Credit
 tables plus engineered credit/annuity/income ratio features), does a proper
@@ -30,12 +30,12 @@ from sklearn.preprocessing import LabelEncoder
 
 from features import build_features, monotone_constraints_for
 
-LGBM_PATH = "clearscore_lgbm.pkl"
-CALIBRATED_PATH = "clearscore_calibrated.pkl"
-ENCODERS_PATH = "clearscore_encoders.pkl"
-X_CAL_PATH = "clearscore_X_cal.parquet"
-X_TEST_PATH = "clearscore_X_test.parquet"
-Y_TEST_PATH = "clearscore_y_test.parquet"
+LGBM_PATH = "credit_scorer_lgbm.pkl"
+CALIBRATED_PATH = "credit_scorer_calibrated.pkl"
+ENCODERS_PATH = "credit_scorer_encoders.pkl"
+X_CAL_PATH = "credit_scorer_X_cal.parquet"
+X_TEST_PATH = "credit_scorer_X_test.parquet"
+Y_TEST_PATH = "credit_scorer_y_test.parquet"
 
 
 def encode_categoricals(X: pd.DataFrame):
