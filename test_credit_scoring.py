@@ -1,5 +1,5 @@
 """
-Comprehensive pytest suite for ClearScore credit scoring system.
+Comprehensive pytest suite for the Explainable Credit Scorer.
 
 Tests low-risk and high-risk applicant scenarios, threshold boundaries,
 risk tier classification, and SHAP explainability.
@@ -34,10 +34,10 @@ from explain import generate_explanation
 @pytest.fixture(scope="session")
 def models():
     """Load all required model artifacts once."""
-    calibrated_model = joblib.load('clearscore_calibrated.pkl')
-    lgbm_model = joblib.load('clearscore_lgbm.pkl')
-    encoders = joblib.load('clearscore_encoders.pkl')
-    cal_data = pd.read_parquet('clearscore_X_cal.parquet')
+    calibrated_model = joblib.load('credit_scorer_calibrated.pkl')
+    lgbm_model = joblib.load('credit_scorer_lgbm.pkl')
+    encoders = joblib.load('credit_scorer_encoders.pkl')
+    cal_data = pd.read_parquet('credit_scorer_X_cal.parquet')
     required_features = cal_data.columns.tolist()
     explainer = shap.TreeExplainer(lgbm_model)
     

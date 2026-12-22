@@ -1,4 +1,4 @@
-# ClearScore Credit Scoring System
+# Explainable Credit Scorer
 
 A credit risk assessment demo built with **FastAPI**, **Streamlit**, and a calibrated
 LightGBM model. Scores loan applicants, produces a calibrated default probability,
@@ -22,7 +22,7 @@ previous-application tables), rebranded for this project.
 ## Project Structure
 
 ```
-ClearScore/
+explainable-credit-scorer/
 ├── app.py                      # FastAPI backend (/score, /health)
 ├── streamlit_demo.py           # Streamlit demo UI
 ├── explain.py                  # SHAP-based plain-English explanation generation
@@ -31,10 +31,11 @@ ClearScore/
 ├── test_credit_scoring.py      # pytest suite (scenario tests + model-quality gate)
 ├── requirements.txt            # Pinned Python dependencies
 ├── .streamlit/config.toml      # UI theme
-├── clearscore_lgbm.pkl         # Base LightGBM model (used for SHAP)
-├── clearscore_calibrated.pkl   # Sigmoid-calibrated classifier (used for prediction)
-├── clearscore_encoders.pkl     # Fitted LabelEncoders (one per categorical feature)
-├── clearscore_X_cal.parquet    # Calibration/held-out feature set (152 columns)
+├── credit_scorer_lgbm.pkl      # Base LightGBM model (used for SHAP)
+├── credit_scorer_calibrated.pkl # Sigmoid-calibrated classifier (used for prediction)
+├── credit_scorer_encoders.pkl  # Fitted LabelEncoders (one per categorical feature)
+├── credit_scorer_X_cal.parquet # Calibration/held-out feature set (152 columns)
+├── docs/PRD.md                 # Product requirements (PDF: docs/explainable-credit-scorer-prd-v1.pdf)
 ├── eda-credit.ipynb            # Feature engineering, training, calibration notebook
 └── README.md                   # This file
 ```
@@ -48,7 +49,7 @@ ClearScore/
 ### Setup
 
 ```bash
-cd ClearScore
+cd explainable-credit-scorer
 python -m venv .venv
 .venv\Scripts\Activate.ps1       # Windows
 # source .venv/bin/activate      # macOS/Linux
@@ -160,7 +161,7 @@ deciding outright. Thresholds are env-overridable (see above) and defined in
 ## Model Validation
 
 Numbers below come from [evaluate.py](evaluate.py), run against a held-out set
-(`clearscore_X_cal.parquet`, n=61,503) that the LightGBM ensemble never trained on.
+(`credit_scorer_X_cal.parquet`, n=61,503) that the LightGBM ensemble never trained on.
 Full output in [metrics.json](metrics.json).
 
 | Metric | Raw model | Calibrated model |
@@ -263,8 +264,8 @@ uvicorn app:app --port 8001
 ```
 
 **Model loading error** — ensure these files exist in the project root:
-`clearscore_lgbm.pkl`, `clearscore_calibrated.pkl`, `clearscore_encoders.pkl`,
-`clearscore_X_cal.parquet` (or set the corresponding `*_PATH` env vars).
+`credit_scorer_lgbm.pkl`, `credit_scorer_calibrated.pkl`, `credit_scorer_encoders.pkl`,
+`credit_scorer_X_cal.parquet` (or set the corresponding `*_PATH` env vars).
 
 **Validation error when calling `/score`** — `days_birth` must be negative;
 `ext_source_1/2/3` must be between 0 and 1 if provided; see `/docs` for full field

@@ -1,8 +1,8 @@
 """
-Held-out evaluation of the saved ClearScore model artifacts.
+Held-out evaluation of the saved Explainable Credit Scorer model artifacts.
 
-train.py carves out a TEST split (clearscore_X_test.parquet /
-clearscore_y_test.parquet) that is never used for fitting the LightGBM
+train.py carves out a TEST split (credit_scorer_X_test.parquet /
+credit_scorer_y_test.parquet) that is never used for fitting the LightGBM
 ensemble NOR for fitting the sigmoid calibration curve — a genuinely
 independent set. This replaces the earlier version of this script, which had
 to reproduce features from the raw CSVs to recover labels for the
@@ -33,10 +33,10 @@ from sklearn.metrics import (
 
 from app import THRESHOLD_HIGH, THRESHOLD_LOW, THRESHOLD_MEDIUM
 
-X_TEST_PATH = "clearscore_X_test.parquet"
-Y_TEST_PATH = "clearscore_y_test.parquet"
-LGBM_PATH = "clearscore_lgbm.pkl"
-CALIBRATED_PATH = "clearscore_calibrated.pkl"
+X_TEST_PATH = "credit_scorer_X_test.parquet"
+Y_TEST_PATH = "credit_scorer_y_test.parquet"
+LGBM_PATH = "credit_scorer_lgbm.pkl"
+CALIBRATED_PATH = "credit_scorer_calibrated.pkl"
 METRICS_PATH = "metrics.json"
 
 
@@ -117,7 +117,7 @@ def main():
             "high": THRESHOLD_HIGH,
         },
         "caveat": (
-            "This test set (clearscore_X_test.parquet) was carved out before "
+            "This test set (credit_scorer_X_test.parquet) was carved out before "
             "both training and calibration and used for neither — a genuinely "
             "independent held-out set. All metrics above, including Brier "
             "score and ECE, are clean out-of-sample."

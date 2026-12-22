@@ -1,5 +1,5 @@
 """
-ClearScore Credit Scoring API
+Explainable Credit Scorer API
 
 FastAPI service for credit risk assessment.
 Scores loan applicants, calibrates probabilities, and generates
@@ -29,7 +29,7 @@ logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
-logger = logging.getLogger("clearscore")
+logger = logging.getLogger("credit_scorer")
 
 # =========================================================================
 # CONFIG
@@ -42,10 +42,10 @@ THRESHOLD_LOW = float(os.getenv("THRESHOLD_LOW", "0.08"))
 THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1701"))
 THRESHOLD_HIGH = float(os.getenv("THRESHOLD_HIGH", "0.25"))
 
-LGBM_MODEL_PATH = os.getenv("LGBM_MODEL_PATH", "clearscore_lgbm.pkl")
-CALIBRATED_MODEL_PATH = os.getenv("CALIBRATED_MODEL_PATH", "clearscore_calibrated.pkl")
-ENCODERS_PATH = os.getenv("ENCODERS_PATH", "clearscore_encoders.pkl")
-X_CAL_PATH = os.getenv("X_CAL_PATH", "clearscore_X_cal.parquet")
+LGBM_MODEL_PATH = os.getenv("LGBM_MODEL_PATH", "credit_scorer_lgbm.pkl")
+CALIBRATED_MODEL_PATH = os.getenv("CALIBRATED_MODEL_PATH", "credit_scorer_calibrated.pkl")
+ENCODERS_PATH = os.getenv("ENCODERS_PATH", "credit_scorer_encoders.pkl")
+X_CAL_PATH = os.getenv("X_CAL_PATH", "credit_scorer_X_cal.parquet")
 
 CORS_ALLOW_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOW_ORIGINS", "*").split(",")]
 
@@ -100,16 +100,16 @@ async def lifespan(app: FastAPI):
 
     model_version = _artifact_fingerprint(LGBM_MODEL_PATH, CALIBRATED_MODEL_PATH)
     model_loaded_at = time.time()
-    logger.info("ClearScore API ready — model_version=%s", model_version)
+    logger.info("Explainable Credit Scorer API ready — model_version=%s", model_version)
     yield
-    logger.info("ClearScore API shutting down")
+    logger.info("Explainable Credit Scorer API shutting down")
 
 
 # =========================================================================
 # APP INIT
 # =========================================================================
 app = FastAPI(
-    title="ClearScore Credit Scoring API",
+    title="Explainable Credit Scorer API",
     description="Calibrated credit risk scoring with SHAP explainability",
     version="1.0.0",
     lifespan=lifespan,
@@ -457,7 +457,7 @@ async def health():
 @app.get("/")
 async def root():
     return {
-        "service": "ClearScore Credit Scoring API",
+        "service": "Explainable Credit Scorer API",
         "version": "1.0.0",
         "docs": "/docs",
     }

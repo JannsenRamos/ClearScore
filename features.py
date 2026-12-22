@@ -1,5 +1,5 @@
 """
-Shared feature engineering for ClearScore.
+Shared feature engineering for Explainable Credit Scorer.
 
 Builds the model's feature matrix from the raw Home Credit CSVs. Used by both
 train.py (fits new artifacts) and evaluate.py (loads the persisted held-out
