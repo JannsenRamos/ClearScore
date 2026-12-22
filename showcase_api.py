@@ -45,7 +45,7 @@ def _get_scorer() -> ShowcaseScorer:
         if _scorer is None:
             if core.calibrated_model is None:
                 raise HTTPException(status_code=503, detail="Models not loaded.")
-            X_test = pd.read_parquet("clearscore_X_test.parquet")
+            X_test = pd.read_parquet("tenbin_X_test.parquet")
             _scorer = ShowcaseScorer(core.lgbm_model, core.calibrated_model,
                                      core.shap_explainer, X_test, encoders=core.encoders)
         return _scorer

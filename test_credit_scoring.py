@@ -1,5 +1,5 @@
 """
-Comprehensive pytest suite for ClearScore credit scoring system.
+Comprehensive pytest suite for Tenbin credit scoring system.
 
 Tests low-risk and high-risk applicant scenarios, threshold boundaries,
 risk tier classification, and SHAP explainability.
@@ -34,10 +34,10 @@ from explain import generate_explanation
 @pytest.fixture(scope="session")
 def models():
     """Load all required model artifacts once."""
-    calibrated_model = joblib.load('clearscore_calibrated.pkl')
-    lgbm_model = joblib.load('clearscore_lgbm.pkl')
-    encoders = joblib.load('clearscore_encoders.pkl')
-    cal_data = pd.read_parquet('clearscore_X_cal.parquet')
+    calibrated_model = joblib.load('tenbin_calibrated.pkl')
+    lgbm_model = joblib.load('tenbin_lgbm.pkl')
+    encoders = joblib.load('tenbin_encoders.pkl')
+    cal_data = pd.read_parquet('tenbin_X_cal.parquet')
     required_features = cal_data.columns.tolist()
     explainer = shap.TreeExplainer(lgbm_model)
     
@@ -815,7 +815,7 @@ class TestProtectedAttributes:
     creeping back into the feature set on a future retrain."""
 
     def test_no_protected_attributes(self):
-        cols = pd.read_parquet("clearscore_X_cal.parquet").columns
+        cols = pd.read_parquet("tenbin_X_cal.parquet").columns
         assert "CODE_GENDER" not in cols and "NAME_FAMILY_STATUS" not in cols
 
     def test_no_protected_attributes_in_model(self, models):

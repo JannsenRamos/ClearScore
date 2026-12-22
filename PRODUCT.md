@@ -24,7 +24,7 @@ and communicates results honestly.
 
 ## Product Purpose
 
-A case study of ClearScore, a calibrated LightGBM credit-default model trained on
+A case study of Tenbin, a calibrated LightGBM credit-default model trained on
 the Kaggle "Home Credit Default Risk" data. The site shows off the model and its
 validated results: live scoring with SHAP explanations, calibration, ranking
 quality, the decision-threshold trade-off, and the monotonicity fix. Success: a
@@ -41,7 +41,7 @@ limitations.
 ## Operating Context
 
 Shown during job-application conversations and portfolio reviews, alongside the
-GitHub repo (github.com/JannsenRamos/ClearScore) and the README, which hold the
+GitHub repo (github.com/JannsenRamos/Tenbin) and the README, which hold the
 full method. A short launch video exists in `brag-output/`.
 
 ## Capabilities and Constraints
@@ -59,7 +59,7 @@ full method. A short launch video exists in `brag-output/`.
 
 ## Brand Commitments
 
-Name: ClearScore. The data is Kaggle "Home Credit Default Risk", "rebranded for this
+Name: Tenbin. The data is Kaggle "Home Credit Default Risk", "rebranded for this
 project" — the site must say so plainly and not imply a real company or real
 customers.
 
@@ -67,7 +67,7 @@ customers.
 
 - `metrics.json`: AUC 0.7771, Brier 0.0666 (raw 0.1812), ECE 0.0037 (raw 0.3085),
   threshold metrics and confusion matrices.
-- Held-out artifacts: `clearscore_X_test.parquet`, `clearscore_y_test.parquet`,
+- Held-out artifacts: `tenbin_X_test.parquet`, `tenbin_y_test.parquet`,
   model pickles — chart data is derived from these.
 - README "Model Validation" section: the 5-round monotonicity fix story, limitations.
 - No testimonials, users, or deployment claims exist; do not fabricate any.

@@ -2,7 +2,7 @@
 Scoring helpers for the case-study site (web/), shared by showcase_api.py
 (live scoring) and export_showcase.py (precomputed results).
 
-The site scores REAL held-out applicants from clearscore_X_test.parquet,
+The site scores REAL held-out applicants from tenbin_X_test.parquet,
 optionally with a few fields edited, instead of a hand-typed profile: the
 form-based /score endpoint can only fill ~40 of the model's 178 features,
 leaving the bureau / instalment history the model relies on as missing.

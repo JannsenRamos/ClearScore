@@ -49,5 +49,5 @@
     "medium": 0.1829,
     "high": 0.25
   },
-  "caveat": "This test set (clearscore_X_test.parquet) was carved out before both training and calibration and used for neither \u2014 a genuinely independent held-out set. All metrics above, including Brier score and ECE, are clean out-of-sample."
+  "caveat": "This test set (tenbin_X_test.parquet) was carved out before both training and calibration and used for neither \u2014 a genuinely independent held-out set. All metrics above, including Brier score and ECE, are clean out-of-sample."
 }

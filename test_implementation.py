@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """
-End-to-end test of the ClearScore implementation with SHAP explainability.
+End-to-end test of the Tenbin implementation with SHAP explainability.
 """
 import sys
 import pandas as pd
 import numpy as np
 
 print("=" * 60)
-print("TESTING CLEARSCORE FULL IMPLEMENTATION")
+print("TESTING TENBIN FULL IMPLEMENTATION")
 print("=" * 60)
 
 # Step 1: Load models
 print("\n[1/5] Loading models...")
 import joblib
 import shap
-calibrated_model = joblib.load('clearscore_calibrated.pkl')
-lgbm_model = joblib.load('clearscore_lgbm.pkl')
-encoders = joblib.load('clearscore_encoders.pkl')
-cal_data = pd.read_parquet('clearscore_X_cal.parquet')
+calibrated_model = joblib.load('tenbin_calibrated.pkl')
+lgbm_model = joblib.load('tenbin_lgbm.pkl')
+encoders = joblib.load('tenbin_encoders.pkl')
+cal_data = pd.read_parquet('tenbin_X_cal.parquet')
 required_features = cal_data.columns.tolist()
 explainer = shap.TreeExplainer(lgbm_model)
 print(f"   [OK] Models loaded ({len(encoders)} encoders, {len(required_features)} features)")

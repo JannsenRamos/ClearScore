@@ -1,4 +1,4 @@
-# Starts the ClearScore case-study site on this PC.
+# Starts the Tenbin case-study site on this PC.
 #
 #   .\start-showcase.ps1          # dev mode, http://localhost:3000
 #   .\start-showcase.ps1 -Prod    # production build (use this when sharing)

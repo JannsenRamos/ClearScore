@@ -1,8 +1,8 @@
 """
 Export the data behind the case-study site's charts to web/public/results.json.
 
-Everything is computed from the held-out test set (clearscore_X_test.parquet /
-clearscore_y_test.parquet) and the saved model artifacts — the same inputs as
+Everything is computed from the held-out test set (tenbin_X_test.parquet /
+tenbin_y_test.parquet) and the saved model artifacts — the same inputs as
 evaluate.py. Re-run after any retrain:
 
     .venv\\Scripts\\python.exe export_showcase.py
@@ -41,11 +41,11 @@ def downsample(points, k=160):
 
 
 def main():
-    X = pd.read_parquet("clearscore_X_test.parquet")
-    y = pd.read_parquet("clearscore_y_test.parquet")["TARGET"].astype(int)
-    lgbm = joblib.load("clearscore_lgbm.pkl")
-    cal = joblib.load("clearscore_calibrated.pkl")
-    encoders = joblib.load("clearscore_encoders.pkl")
+    X = pd.read_parquet("tenbin_X_test.parquet")
+    y = pd.read_parquet("tenbin_y_test.parquet")["TARGET"].astype(int)
+    lgbm = joblib.load("tenbin_lgbm.pkl")
+    cal = joblib.load("tenbin_calibrated.pkl")
+    encoders = joblib.load("tenbin_encoders.pkl")
     explainer = shap.TreeExplainer(lgbm)
     scorer = ShowcaseScorer(lgbm, cal, explainer, X, y, encoders)
 
@@ -127,7 +127,7 @@ def main():
 
     out = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "model_version": _artifact_fingerprint("clearscore_lgbm.pkl", "clearscore_calibrated.pkl", "clearscore_encoders.pkl"),
+        "model_version": _artifact_fingerprint("tenbin_lgbm.pkl", "tenbin_calibrated.pkl", "tenbin_encoders.pkl"),
         "n": int(len(y)),
         "default_rate": round(float(yv.mean()), 5),
         "thresholds": {"low": THRESHOLD_LOW, "medium": THRESHOLD_MEDIUM, "high": THRESHOLD_HIGH},

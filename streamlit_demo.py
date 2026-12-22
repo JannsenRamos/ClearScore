@@ -1,5 +1,5 @@
 """
-ClearScore Streamlit Demo App
+Tenbin Streamlit Demo App
 
 Interactive demonstration of the credit scoring system.
 Run with: streamlit run streamlit_demo.py
@@ -37,12 +37,12 @@ GAUGE_MAX = 0.5  # display range; probabilities above this are clipped and label
 # =========================================================================
 
 st.set_page_config(
-    page_title="ClearScore Credit Scoring",
+    page_title="Tenbin Credit Scoring",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-st.title("ClearScore Credit Scoring")
+st.title("Tenbin Credit Scoring")
 st.caption(
     "Calibrated default-probability scoring for loan applicants, with "
     "SHAP-based explanations for every decision."
@@ -57,11 +57,11 @@ st.caption(
 def load_models():
     """Load models once at app startup with SHAP support."""
     try:
-        calibrated_model = joblib.load("clearscore_calibrated.pkl")
-        encoders = joblib.load("clearscore_encoders.pkl")
-        lgbm_model = joblib.load("clearscore_lgbm.pkl")
+        calibrated_model = joblib.load("tenbin_calibrated.pkl")
+        encoders = joblib.load("tenbin_encoders.pkl")
+        lgbm_model = joblib.load("tenbin_lgbm.pkl")
 
-        cal_data = pd.read_parquet("clearscore_X_cal.parquet")
+        cal_data = pd.read_parquet("tenbin_X_cal.parquet")
         required_features = cal_data.columns.tolist()
 
         # Initialize global variables in app module (needed for preprocess_applicant)
@@ -188,7 +188,7 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 st.sidebar.caption(
-    "ClearScore assesses loan-default risk from applicant financial and "
+    "Tenbin assesses loan-default risk from applicant financial and "
     "demographic data using a calibrated LightGBM model."
 )
 
@@ -473,7 +473,7 @@ elif page == "Quick Guide":
     st.header("Quick guide")
 
     st.markdown("""
-ClearScore predicts the probability of loan default from applicant financial
+Tenbin predicts the probability of loan default from applicant financial
 and demographic data, using a LightGBM model with sigmoid-calibrated
 probabilities.
 

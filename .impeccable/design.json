@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-19T03:00:00+08:00",
-  "title": "Design System: ClearScore model report",
+  "title": "Design System: Tenbin model report",
   "extensions": {
     "colorMeta": {
       "form-ink": { "role": "primary", "displayName": "Form Ink", "canonical": "#1d4e5f", "tonalRamp": ["#0d262e", "#163c49", "#1d4e5f", "#3e6f80", "#6f939e", "#9db7bf", "#c9d5d9", "#e8eef0"] },

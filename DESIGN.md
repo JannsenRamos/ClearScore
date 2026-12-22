@@ -1,5 +1,5 @@
 ---
-name: ClearScore model report
+name: Tenbin model report
 description: A case study set as a credit-bureau report written about the model itself.
 colors:
   form-paper: "#fbfaf6"
@@ -101,7 +101,7 @@ components:
     textColor: "{colors.adverse-red}"
 ---
 
-# Design System: ClearScore model report
+# Design System: Tenbin model report
 
 ## Overview
 **Creative North Star: "The model's own credit report"**

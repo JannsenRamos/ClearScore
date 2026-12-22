@@ -12,7 +12,7 @@ const reportDate = (() => {
   return `${d} ${MONTHS[Number(m) - 1]} ${y}`;
 })();
 
-const REPO = "https://github.com/JannsenRamos/ClearScore";
+const REPO = "https://github.com/JannsenRamos/Tenbin";
 
 function Band({ no, name, src }: { no: string; name: string; src?: string }) {
   return <h2 className="band"><span className="no">{no}</span>{name}{src && <span className="src">{src}</span>}</h2>;
@@ -33,7 +33,7 @@ export default function Page() {
   return (
     <>
       <header className="masthead">
-        <div className="brand">CLEARSCORE<small>MODEL REPORT · CASE STUDY</small></div>
+        <div className="brand">TENBIN<small>MODEL REPORT · CASE STUDY</small></div>
         <div><span className="lbl">Subject</span><span className="typed">LightGBM, calibrated</span></div>
         <div><span className="lbl">File no.</span><span className="typed">{r.model_version}</span></div>
         <div><span className="lbl">Held-out file</span><span className="typed">{num(r.n)} applicants</span></div>
@@ -48,7 +48,7 @@ export default function Page() {
             <div>
               <h1>A credit model that says what it means by 8%.</h1>
               <p className="lede">
-                ClearScore estimates the chance that a loan applicant defaults. Every number on this page comes from{" "}
+                Tenbin estimates the chance that a loan applicant defaults. Every number on this page comes from{" "}
                 {num(r.n)} applicants it never saw while training.{" "}
                 <span className="hl">Applicants it scored at about {pct(near8.pred, 0)} went on to default {pct(near8.obs)} of the time.</span>
               </p>
@@ -281,7 +281,7 @@ export default function Page() {
 
           <footer className="closing">
             <div><span className="end">END OF REPORT</span><p>File no. <span className="typed">{r.model_version}</span> · {reportDate}</p></div>
-            <div><span className="lbl">Source and method</span><p><a href={REPO}>github.com/JannsenRamos/ClearScore</a>: code, tests and the full validation write-up.</p></div>
+            <div><span className="lbl">Source and method</span><p><a href={REPO}>github.com/JannsenRamos/Tenbin</a>: code, tests and the full validation write-up.</p></div>
             <div><span className="lbl">Data</span><p>Kaggle &ldquo;Home Credit Default Risk&rdquo;, rebranded for this project. Amounts are in the dataset&rsquo;s own currency. Not a real lender or real customers.</p></div>
           </footer>
         </main>

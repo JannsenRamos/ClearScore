@@ -7,7 +7,7 @@ const typed = Courier_Prime({ variable: "--f-typed", subsets: ["latin"], weight:
 const read = Public_Sans({ variable: "--f-read", subsets: ["latin"], weight: ["400", "600", "800"] });
 
 export const metadata: Metadata = {
-  title: "ClearScore — model report",
+  title: "Tenbin — model report",
   description:
     "Case study: a calibrated LightGBM credit-default model, validated on 61,503 held-out applicants.",
 };

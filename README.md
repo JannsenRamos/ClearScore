@@ -1,4 +1,4 @@
-# ClearScore Credit Scoring System
+# Tenbin Credit Scoring System
 
 A credit risk assessment demo built with **FastAPI**, **Streamlit**, and a calibrated
 LightGBM model. Scores loan applicants, produces a calibrated default probability,
@@ -22,7 +22,7 @@ previous-application tables), rebranded for this project.
 ## Project Structure
 
 ```
-ClearScore/
+Tenbin/
 ├── app.py                        # FastAPI backend (/score, /health)
 ├── streamlit_demo.py             # Streamlit demo UI
 ├── explain.py                    # SHAP-based plain-English explanation generation
@@ -33,12 +33,12 @@ ClearScore/
 ├── test_credit_scoring.py        # pytest suite (scenario tests + model-quality gates)
 ├── requirements.txt              # Pinned Python dependencies
 ├── .streamlit/config.toml        # UI theme
-├── clearscore_lgbm.pkl           # Base LightGBM model (used for SHAP)
-├── clearscore_calibrated.pkl     # Sigmoid-calibrated classifier (used for prediction)
-├── clearscore_encoders.pkl       # Fitted LabelEncoders (one per categorical feature)
-├── clearscore_X_cal.parquet      # Calibration feature set
-├── clearscore_X_test.parquet     # Held-out test features (never used in training or calibration)
-├── clearscore_y_test.parquet     # Held-out test labels
+├── tenbin_lgbm.pkl           # Base LightGBM model (used for SHAP)
+├── tenbin_calibrated.pkl     # Sigmoid-calibrated classifier (used for prediction)
+├── tenbin_encoders.pkl       # Fitted LabelEncoders (one per categorical feature)
+├── tenbin_X_cal.parquet      # Calibration feature set
+├── tenbin_X_test.parquet     # Held-out test features (never used in training or calibration)
+├── tenbin_y_test.parquet     # Held-out test labels
 ├── eda-credit.ipynb              # Archival — original exploratory notebook, superseded by train.py
 └── README.md                     # This file
 ```
@@ -52,7 +52,7 @@ ClearScore/
 ### Setup
 
 ```bash
-cd ClearScore
+cd Tenbin
 python -m venv .venv
 .venv\Scripts\Activate.ps1       # Windows
 # source .venv/bin/activate      # macOS/Linux
@@ -162,7 +162,7 @@ deciding outright. Thresholds are env-overridable (see above) and defined in
 ## Model Validation
 
 Numbers below come from [evaluate.py](evaluate.py), run against a held-out test set
-(`clearscore_X_test.parquet` / `clearscore_y_test.parquet`, n=61,503) carved out
+(`tenbin_X_test.parquet` / `tenbin_y_test.parquet`, n=61,503) carved out
 before both training and calibration and used for neither — a genuinely independent
 set, not a reused calibration split. Full output in [metrics.json](metrics.json).
 
@@ -335,8 +335,8 @@ uvicorn app:app --port 8001
 ```
 
 **Model loading error** — ensure these files exist in the project root:
-`clearscore_lgbm.pkl`, `clearscore_calibrated.pkl`, `clearscore_encoders.pkl`,
-`clearscore_X_cal.parquet` (or set the corresponding `*_PATH` env vars).
+`tenbin_lgbm.pkl`, `tenbin_calibrated.pkl`, `tenbin_encoders.pkl`,
+`tenbin_X_cal.parquet` (or set the corresponding `*_PATH` env vars).
 
 **Validation error when calling `/score`** — `days_birth` must be negative;
 `ext_source_1/2/3` must be between 0 and 1 if provided; see `/docs` for full field

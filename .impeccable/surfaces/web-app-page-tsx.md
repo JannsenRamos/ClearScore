@@ -5,7 +5,7 @@ primary_target: "web/app/page.tsx"
 related_targets: []
 ---
 
-# Surface brief: ClearScore case-study site (web/)
+# Surface brief: Tenbin case-study site (web/)
 
 Scope: single long-form page at `/` in `web/` (Next.js), localhost, shared via Cloudflare Tunnel.
 Mode: Read (reviewer understands and judges the work), with one live interactive scorer.
