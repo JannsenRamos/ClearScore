@@ -35,7 +35,6 @@ print("\n[3/5] Creating test applicant...")
 from app import ApplicantRequest, preprocess_applicant, map_to_risk_tier
 applicant = ApplicantRequest(
     name_contract_type='Cash loans',
-    code_gender='M',
     flag_own_car='Y',
     flag_own_realty='Y',
     cnt_children=0,
@@ -45,7 +44,6 @@ applicant = ApplicantRequest(
     amt_goods_price=406597.0,
     name_income_type='Working',
     name_education_type='Secondary / secondary special',
-    name_family_status='Single / not married',
     name_housing_type='House / apartment',
     region_population_relative=0.018850,
     days_birth=-9461,

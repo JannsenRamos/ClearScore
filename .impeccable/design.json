@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T03:00:00+08:00",
+  "title": "Design System: ClearScore model report",
+  "extensions": {
+    "colorMeta": {
+      "form-ink": { "role": "primary", "displayName": "Form Ink", "canonical": "#1d4e5f", "tonalRamp": ["#0d262e", "#163c49", "#1d4e5f", "#3e6f80", "#6f939e", "#9db7bf", "#c9d5d9", "#e8eef0"] },
+      "form-paper": { "role": "neutral", "displayName": "Form Paper", "canonical": "#fbfaf6" },
+      "typed-ink": { "role": "neutral", "displayName": "Typed Ink", "canonical": "#1b1b1b" },
+      "adverse-red": { "role": "tertiary", "displayName": "Adverse Red", "canonical": "#b3261e", "tonalRamp": ["#3d0d0a", "#6b1914", "#b3261e", "#c9564f", "#dc8984", "#ebb9b5", "#f6dcd9", "#fbeeed"] },
+      "highlighter": { "role": "tertiary", "displayName": "Highlighter", "canonical": "#f2e39a" },
+      "series-model": { "role": "data", "displayName": "Series: model", "canonical": "#00789a" },
+      "series-comparison": { "role": "data", "displayName": "Series: comparison", "canonical": "#b8650f" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The single H1." },
+      "claim": { "displayName": "Claim", "purpose": "Each section's one-sentence claim, under its band." },
+      "form-label": { "displayName": "Form label", "purpose": "Pre-printed field names." },
+      "band": { "displayName": "Band", "purpose": "Section headings, reverse-printed." },
+      "typed-data": { "displayName": "Typed data", "purpose": "Values, file numbers, figures." },
+      "typed-figure": { "displayName": "Typed figure", "purpose": "The default probability." }
+    },
+    "shadows": [{ "name": "tip", "value": "0 6px 18px -6px rgba(29, 78, 95, 0.35)", "purpose": "Chart tooltips only." }],
+    "motion": [{ "name": "press", "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Stamp press-in when the decision changes; meter marker travel (380ms)." }],
+    "breakpoints": [{ "name": "stack", "value": "1180px" }, { "name": "no-spine", "value": "900px" }, { "name": "phone", "value": "520px" }]
+  },
+  "components": [
+    { "name": "Section band", "kind": "custom", "refersTo": "section-band", "description": "Reverse-printed section heading with number and source.", "html": "<h2 class=\"ds-band\"><span class=\"ds-no\">02</span>Calibration<span class=\"ds-src\">held-out file · n = 61,503</span></h2>", "css": ".ds-band{display:flex;align-items:baseline;gap:14px;background:#1d4e5f;color:#fbfaf6;padding:9px 14px;font:700 14px 'Archivo Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:0}.ds-no{font-family:'Courier Prime',monospace;letter-spacing:0}.ds-src{margin-left:auto;font:400 13px 'Courier Prime',monospace;letter-spacing:0;text-transform:none}" },
+    { "name": "Form row input", "kind": "input", "refersTo": "form-row-input", "description": "Labelled form row with a typed-in value.", "html": "<label class=\"ds-row\"><span class=\"ds-lbl\">Loan requested</span><input class=\"ds-in\" value=\"180000\"></label>", "css": ".ds-row{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid #c9d5d9;background:#fff}.ds-lbl{font:700 11.5px 'Archivo Narrow',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#1d4e5f;padding:0 14px;display:flex;align-items:center;border-right:1px solid #c9d5d9}.ds-in{border:0;border-bottom:1px dashed #1d4e5f;background:transparent;margin:0 14px;padding:8px 0 6px;font:16px 'Courier Prime',monospace;color:#1b1b1b}.ds-in:hover{border-bottom-style:solid}.ds-in:focus-visible{outline:none;border-bottom:2px solid #1d4e5f;background:#e8eef0}" },
+    { "name": "Preset tabs", "kind": "nav", "refersTo": "tab-active", "description": "Sample applicant switcher.", "html": "<div class=\"ds-tabs\"><button>Strong</button><button aria-pressed=\"true\">Borderline</button><button>High risk</button></div>", "css": ".ds-tabs{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid #1d4e5f}.ds-tabs button{border:0;border-right:1px solid #1d4e5f;background:transparent;padding:11px 8px;font:700 12.5px 'Archivo Narrow',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#1d4e5f;cursor:pointer}.ds-tabs button:last-child{border-right:0}.ds-tabs button:hover{background:#e8eef0}.ds-tabs button[aria-pressed=true]{background:#1b1b1b;color:#fbfaf6}.ds-tabs button:focus-visible{outline:2px solid #1d4e5f;outline-offset:2px}" },
+    { "name": "Outline button", "kind": "button", "refersTo": "button-outline", "description": "Secondary actions.", "html": "<button class=\"ds-btn\">Reset edits</button>", "css": ".ds-btn{background:transparent;border:1.5px solid #1d4e5f;color:#1d4e5f;font:700 12px 'Archivo Narrow',sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;cursor:pointer}.ds-btn:hover{background:#1d4e5f;color:#fbfaf6}.ds-btn:focus-visible{outline:2px solid #1d4e5f;outline-offset:2px}.ds-btn:active{transform:translateY(1px)}" },
+    { "name": "Decision stamp", "kind": "custom", "refersTo": "stamp", "description": "The decision word, stamped.", "html": "<span class=\"ds-stamp\">REVIEW</span> <span class=\"ds-stamp ds-adverse\">REJECT</span>", "css": ".ds-stamp{display:inline-block;border:3px solid currentColor;padding:4px 12px 3px;font:700 21px 'Archivo Narrow',sans-serif;letter-spacing:.12em;transform:rotate(-2deg);color:#1b1b1b}.ds-adverse{color:#b3261e}" },
+    { "name": "Takeaway line", "kind": "custom", "description": "The one highlighted takeaway under an exhibit.", "html": "<p class=\"ds-take\"><span>Every line only rises.</span></p>", "css": ".ds-take{font:16px/1.5 'Public Sans',sans-serif;color:#1b1b1b}.ds-take span{background:linear-gradient(transparent 56%,#f2e39a 56%);padding:0 2px}" }
+  ],
+  "narrative": {
+    "northStar": "The model's own credit report",
+    "overview": "The page is a pre-printed bureau form, and the model is its subject. Everything that belongs to the form (rules, section bands, field labels, section numbers) is printed in one teal form ink; everything that belongs to the evidence (figures, field values, file numbers) is typed in black in a typewriter face. Reading text sits in a calm sans column inside that frame, so the world owns the masthead, spine, bands and exhibits but never the paragraphs. It refuses the standard portfolio case study: no dark hero, no row of big-number stat cards, no gradients or glass. Credibility comes from the apparatus a report already has: file numbers, sources under every exhibit, numbered sections and stamped decisions.",
+    "keyCharacteristics": ["Form ink vs. typed ink is the core distinction.", "A numbered section spine is the only ornament.", "One highlighted takeaway line per exhibit.", "State is shown as a printed mark and a word, never colour alone.", "Every drawn mark's size is data."],
+    "rules": [
+      { "name": "The Two Inks Rule", "body": "If it would be pre-printed on a blank form, it is Form Ink; if it would be typed in, it is Typed Ink. Never swap them.", "section": "colors" },
+      { "name": "The Reserved Red Rule", "body": "Adverse Red marks adverse outcomes and nothing else, not decoration, not series 3.", "section": "colors" }
+    ],
+    "dos": ["Do put a source line and one highlighted takeaway under every exhibit.", "Do compute every number on the page from web/public/results.json (written by export_showcase.py) or the live API.", "Do pair every colour encoding with a shape, dash, hatch or word.", "Do run node scripts/validate_palette.js (dataviz skill) before adding a chart colour."],
+    "donts": ["Don't put a label above a heading; the band is the heading.", "Don't set running text or headings in Courier Prime.", "Don't use Adverse Red for anything but adverse outcomes.", "Don't add big-number stat cards, gradients, glass or drop shadows on content."]
+  }
+}

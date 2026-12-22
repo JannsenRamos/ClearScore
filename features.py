@@ -170,6 +170,10 @@ def add_ratio_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# Protected attributes excluded from the feature set (see build_features).
+PROTECTED_ATTRIBUTES = ["CODE_GENDER", "NAME_FAMILY_STATUS"]
+
+
 def build_features(
     bureau: pd.DataFrame,
     prev: pd.DataFrame,
@@ -195,7 +199,9 @@ def build_features(
     df = add_ratio_features(df)
 
     y = df["TARGET"]
-    X = df.drop(columns=["TARGET", "SK_ID_CURR"])
+    # CODE_GENDER and NAME_FAMILY_STATUS are protected attributes under fair-lending
+    # rules (e.g. the US Equal Credit Opportunity Act) and are never model inputs.
+    X = df.drop(columns=["TARGET", "SK_ID_CURR", *PROTECTED_ATTRIBUTES], errors="ignore")
     return X, y
 
 

@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-08-22T14:02:52.548914+00:00",
+  "held_out_n": 61503,
+  "held_out_default_rate": 0.08072776937710356,
+  "auc_raw": 0.7785185249308035,
+  "auc_calibrated": 0.7785185249308035,
+  "brier_raw": 0.183828711351309,
+  "brier_calibrated": 0.06649278692956234,
+  "ece_raw": 0.3136621619584682,
+  "ece_calibrated": 0.003192439467250306,
+  "current_threshold_0_1636": {
+    "threshold": 0.1829,
+    "precision": 0.2765870307167235,
+    "recall": 0.4080563947633434,
+    "f1": 0.32969894222945484,
+    "confusion_matrix": {
+      "tn": 51239,
+      "fp": 5299,
+      "fn": 2939,
+      "tp": 2026
+    }
+  },
+  "youden_j_derived_threshold": {
+    "threshold": 0.08533928496845883,
+    "precision": 0.18312973883740521,
+    "recall": 0.7005035246727089,
+    "f1": 0.29035355011061487,
+    "confusion_matrix": {
+      "tn": 41024,
+      "fp": 15514,
+      "fn": 1487,
+      "tp": 3478
+    }
+  },
+  "f1_optimal_derived_threshold": {
+    "threshold": 0.18293352434428914,
+    "precision": 0.27666256998497885,
+    "recall": 0.4080563947633434,
+    "f1": 0.3297526041666667,
+    "confusion_matrix": {
+      "tn": 51241,
+      "fp": 5297,
+      "fn": 2939,
+      "tp": 2026
+    }
+  },
+  "existing_tier_thresholds": {
+    "low": 0.08,
+    "medium": 0.1829,
+    "high": 0.25
+  },
+  "caveat": "This test set (clearscore_X_test.parquet) was carved out before both training and calibration and used for neither \u2014 a genuinely independent held-out set. All metrics above, including Brier score and ECE, are clean out-of-sample."
+}

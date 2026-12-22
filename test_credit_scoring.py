@@ -75,7 +75,6 @@ def low_risk_applicant_excellent():
     """
     return ApplicantRequest(
         name_contract_type='Cash loans',
-        code_gender='M',
         flag_own_car='Y',
         flag_own_realty='Y',
         cnt_children=1,
@@ -85,7 +84,6 @@ def low_risk_applicant_excellent():
         amt_goods_price=150000.0,
         name_income_type='Working',
         name_education_type='Higher education',
-        name_family_status='Married',
         name_housing_type='House / apartment',
         region_population_relative=0.05,
         days_birth=-15000,                   # ~41 years old
@@ -130,7 +128,6 @@ def low_risk_applicant_good():
     """
     return ApplicantRequest(
         name_contract_type='Cash loans',
-        code_gender='F',
         flag_own_car='Y',
         flag_own_realty='Y',
         cnt_children=0,
@@ -140,7 +137,6 @@ def low_risk_applicant_good():
         amt_goods_price=100000.0,
         name_income_type='Working',
         name_education_type='Secondary / secondary special',
-        name_family_status='Single / not married',
         name_housing_type='House / apartment',
         region_population_relative=0.02,
         days_birth=-12000,                   # ~33 years old
@@ -190,7 +186,6 @@ def high_risk_applicant_very_poor():
     """
     return ApplicantRequest(
         name_contract_type='Revolving loans',
-        code_gender='M',
         flag_own_car='N',
         flag_own_realty='N',
         cnt_children=4,
@@ -200,7 +195,6 @@ def high_risk_applicant_very_poor():
         amt_goods_price=160000.0,
         name_income_type='Student',         # Valid: Student (unstable income)
         name_education_type='Lower secondary',
-        name_family_status='Single / not married',
         name_housing_type='House / apartment',  # Valid option
         region_population_relative=0.001,
         days_birth=-12000,                   # ~33 years old
@@ -246,7 +240,6 @@ def high_risk_applicant_poor():
     """
     return ApplicantRequest(
         name_contract_type='Cash loans',
-        code_gender='F',
         flag_own_car='N',
         flag_own_realty='N',
         cnt_children=3,
@@ -256,7 +249,6 @@ def high_risk_applicant_poor():
         amt_goods_price=200000.0,
         name_income_type='Working',
         name_education_type='Lower secondary',
-        name_family_status='Single / not married',
         name_housing_type='House / apartment',
         region_population_relative=0.005,
         days_birth=-13000,                   # ~36 years old
@@ -636,9 +628,15 @@ class TestHeldOutModelQuality:
             return json.load(f)
 
     def test_auc_above_floor(self, metrics):
-        """Held-out AUC shouldn't regress below a sane floor for this dataset."""
-        assert metrics["auc_calibrated"] >= 0.72, \
-            f"Held-out AUC dropped to {metrics['auc_calibrated']:.4f} (recorded floor: 0.72)"
+        """Held-out AUC shouldn't regress below a sane floor for this dataset.
+
+        Raised from 0.72 to 0.75 after the feature-engineering retrain (4
+        previously-unused tables + engineered ratios + monotone constraints)
+        moved held-out AUC from 0.7684 to ~0.778 — the floor now sits
+        comfortably below the new baseline but above the old one, so a
+        regression back toward the pre-retrain model would be caught."""
+        assert metrics["auc_calibrated"] >= 0.75, \
+            f"Held-out AUC dropped to {metrics['auc_calibrated']:.4f} (recorded floor: 0.75)"
 
     def test_calibration_improves_on_raw(self, metrics):
         """Calibration must actually reduce Brier score and ECE vs raw output —
@@ -650,13 +648,13 @@ class TestHeldOutModelQuality:
 
     def test_brier_calibrated_within_tolerance(self, metrics):
         """Calibrated Brier score shouldn't drift far from the recorded value."""
-        recorded = 0.0673  # from metrics.json at the time thresholds were validated
+        recorded = 0.0665  # from metrics.json after the feature-engineering retrain
         assert metrics["brier_calibrated"] < recorded * 1.15, \
             f"Calibrated Brier score {metrics['brier_calibrated']:.4f} regressed " \
             f"more than 15% past the recorded {recorded}"
 
     def test_current_threshold_matches_f1_optimum(self, metrics):
-        """The hardcoded 0.1636 threshold should stay close to the F1-optimal
+        """THRESHOLD_MEDIUM should stay close to the F1-optimal
         threshold derived from the held-out set — if a retrain shifts this
         threshold materially, THRESHOLD_MEDIUM in app.py needs revisiting."""
         f1_optimal = metrics["f1_optimal_derived_threshold"]["threshold"]
@@ -685,7 +683,6 @@ class TestHeldOutModelQuality:
 def _baseline_applicant_kwargs():
     return dict(
         name_contract_type="Cash loans",
-        code_gender="M",
         flag_own_car="N",
         flag_own_realty="Y",
         cnt_children=0,
@@ -695,7 +692,6 @@ def _baseline_applicant_kwargs():
         amt_goods_price=500000.0,
         name_income_type="Working",
         name_education_type="Secondary / secondary special",
-        name_family_status="Married",
         name_housing_type="House / apartment",
         region_population_relative=0.02,
         days_birth=-13000,
@@ -807,3 +803,30 @@ class TestMonotonicity:
             f"{spread:.4f} across income scale — the model doesn't appear to "
             f"have learned a stable ratio relationship: {probs}"
         )
+
+
+# =========================================================================
+# FAIR LENDING — protected attributes must never be model inputs
+# =========================================================================
+
+class TestProtectedAttributes:
+    """CODE_GENDER and NAME_FAMILY_STATUS are protected under fair-lending
+    rules (e.g. the US Equal Credit Opportunity Act). Guard against them
+    creeping back into the feature set on a future retrain."""
+
+    def test_no_protected_attributes(self):
+        cols = pd.read_parquet("clearscore_X_cal.parquet").columns
+        assert "CODE_GENDER" not in cols and "NAME_FAMILY_STATUS" not in cols
+
+    def test_no_protected_attributes_in_model(self, models):
+        model_features = set(models["lgbm"].feature_name_)
+        assert not model_features & {"CODE_GENDER", "NAME_FAMILY_STATUS"}
+
+    def test_protected_fields_do_not_change_score(self, models):
+        """Old clients may still send these fields; they must be ignored."""
+        base = _baseline_applicant_kwargs()
+        probs = set()
+        for gender, family in [("F", "Married"), ("M", "Single / not married"), (None, None)]:
+            applicant = ApplicantRequest(**base, code_gender=gender, name_family_status=family)
+            probs.add(float(models["calibrated"].predict_proba(preprocess_applicant(applicant))[:, 1][0]))
+        assert len(probs) == 1

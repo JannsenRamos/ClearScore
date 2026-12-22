@@ -128,9 +128,17 @@ def render_shap_chart(shap_df: pd.DataFrame) -> plt.Figure:
     ax.set_xlabel("SHAP value (impact on default probability)")
     ax.set_title("Top 10 features driving this decision")
     ax.tick_params(axis="y", labelsize=9)
-    for i, val in enumerate(shap_df["shap_value"]):
+    # Leave room inside the axes for the value labels, so labels on bars that
+    # extend left don't run into the feature names on the y axis.
+    vals = shap_df["shap_value"]
+    lo, hi = min(vals.min(), 0.0), max(vals.max(), 0.0)
+    span = (hi - lo) or 1.0
+    pad = span * 0.22
+    ax.set_xlim(lo - (pad if lo < 0 else span * 0.02), hi + (pad if hi > 0 else span * 0.02))
+    offset = span * 0.015
+    for i, val in enumerate(vals):
         ax.text(
-            val + (0.001 if val >= 0 else -0.001),
+            val + (offset if val >= 0 else -offset),
             i,
             f"{val:+.4f}",
             va="center",
@@ -205,19 +213,9 @@ if page == "Score Applicant":
         col1, col2 = st.columns(2)
 
         with col1:
-            code_gender = st.selectbox(
-                "Gender", options=["M", "F"], key="gender",
-                help="Applicant's gender, as recorded on the application.",
-            )
             cnt_children = st.number_input(
                 "Number of children", min_value=0, max_value=20, value=0,
                 help="Number of children the applicant has.",
-            )
-            name_family_status = st.selectbox(
-                "Family status",
-                options=["Single / not married", "Married", "Separated", "Divorced", "De facto union", "Widowed"],
-                key="family_status",
-                help="Applicant's marital/family status.",
             )
 
         with col2:
@@ -375,7 +373,6 @@ if page == "Score Applicant":
             with st.spinner("Scoring applicant..."):
                 applicant = ApplicantRequest(
                     name_contract_type=name_contract_type,
-                    code_gender=code_gender,
                     flag_own_car=flag_own_car,
                     flag_own_realty=flag_own_realty,
                     cnt_children=int(cnt_children),
@@ -385,7 +382,6 @@ if page == "Score Applicant":
                     amt_goods_price=float(amt_goods_price),
                     name_income_type=name_income_type,
                     name_education_type=name_education_type,
-                    name_family_status=name_family_status,
                     name_housing_type="House / apartment",  # not collected — see caption above
                     region_population_relative=float(region_population_relative),
                     days_birth=int(days_birth),

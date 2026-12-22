@@ -43,7 +43,7 @@ def generate_explanation(
         for i, (feature_name, shap_value) in enumerate(top_features, 1):
             direction = "increases" if shap_value > 0 else "decreases"
             feature_display = feature_name.lower().replace("_", " ").title()
-            explanation += f"  {i}. {feature_display}: {abs(shap_value):.4f} ({direction} default risk)\n"
+            explanation += f"  {i}. {feature_display}: {shap_value:+.4f} ({direction} default risk)\n"
     
     # Add decision context
     explanation += "\n"

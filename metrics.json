@@ -1,52 +1,52 @@
 {
-  "generated_at": "2026-08-22T12:55:15.769350+00:00",
+  "generated_at": "2026-12-18T17:43:17.789663+00:00",
   "held_out_n": 61503,
   "held_out_default_rate": 0.08072776937710356,
-  "auc_raw": 0.78209012487818,
-  "auc_calibrated": 0.78209012487818,
-  "brier_raw": 0.17890197800120713,
-  "brier_calibrated": 0.06622883268065385,
-  "ece_raw": 0.30495200283457724,
-  "ece_calibrated": 0.0032578667613904744,
+  "auc_raw": 0.77710226849897,
+  "auc_calibrated": 0.77710226849897,
+  "brier_raw": 0.18123003178191485,
+  "brier_calibrated": 0.06659088501734688,
+  "ece_raw": 0.30848038092024604,
+  "ece_calibrated": 0.0037398892426397288,
   "current_threshold_0_1636": {
-    "threshold": 0.1771,
-    "precision": 0.27286682870666495,
-    "recall": 0.429607250755287,
-    "f1": 0.33375058676263497,
+    "threshold": 0.1596,
+    "precision": 0.25405168637757336,
+    "recall": 0.46727089627391744,
+    "f1": 0.3291480456834788,
     "confusion_matrix": {
-      "tn": 50854,
-      "fp": 5684,
-      "fn": 2832,
-      "tp": 2133
+      "tn": 49726,
+      "fp": 6812,
+      "fn": 2645,
+      "tp": 2320
     }
   },
   "youden_j_derived_threshold": {
-    "threshold": 0.0863502797154231,
-    "precision": 0.1858002794797377,
-    "recall": 0.6962739174219537,
-    "f1": 0.29332654533112723,
+    "threshold": 0.07765067157430441,
+    "precision": 0.17390674775557485,
+    "recall": 0.7256797583081571,
+    "f1": 0.28057469921738115,
     "confusion_matrix": {
-      "tn": 41389,
-      "fp": 15149,
-      "fn": 1508,
-      "tp": 3457
+      "tn": 39423,
+      "fp": 17115,
+      "fn": 1362,
+      "tp": 3603
     }
   },
   "f1_optimal_derived_threshold": {
-    "threshold": 0.17008959517282193,
-    "precision": 0.2673386129109671,
-    "recall": 0.44874118831822757,
-    "f1": 0.3350627866756899,
+    "threshold": 0.15959120396136106,
+    "precision": 0.2540777230432403,
+    "recall": 0.467472306143001,
+    "f1": 0.3292198581560284,
     "confusion_matrix": {
-      "tn": 50432,
-      "fp": 6106,
-      "fn": 2737,
-      "tp": 2228
+      "tn": 49724,
+      "fp": 6814,
+      "fn": 2644,
+      "tp": 2321
     }
   },
   "existing_tier_thresholds": {
     "low": 0.08,
-    "medium": 0.1771,
+    "medium": 0.1596,
     "high": 0.25
   },
   "caveat": "This test set (clearscore_X_test.parquet) was carved out before both training and calibration and used for neither \u2014 a genuinely independent held-out set. All metrics above, including Brier score and ECE, are clean out-of-sample."

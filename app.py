@@ -39,7 +39,7 @@ logger = logging.getLogger("clearscore")
 # / README). LOW and HIGH are business-rule boundaries, not data-derived.
 # =========================================================================
 THRESHOLD_LOW = float(os.getenv("THRESHOLD_LOW", "0.08"))
-THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1701"))
+THRESHOLD_MEDIUM = float(os.getenv("THRESHOLD_MEDIUM", "0.1596"))
 THRESHOLD_HIGH = float(os.getenv("THRESHOLD_HIGH", "0.25"))
 
 LGBM_MODEL_PATH = os.getenv("LGBM_MODEL_PATH", "clearscore_lgbm.pkl")
@@ -153,7 +153,9 @@ class ApplicantRequest(BaseModel):
 
     # Core application
     name_contract_type: str = Field(..., description="Cash loans or Revolving loans")
-    code_gender: str = Field(..., description="M or F")
+    # Protected attributes: accepted for backward compatibility with older clients,
+    # but ignored — they are not model inputs (see features.PROTECTED_ATTRIBUTES).
+    code_gender: Optional[str] = Field(None, description="Deprecated, ignored by the model")
     flag_own_car: str = Field(..., description="Y or N")
     flag_own_realty: str = Field(..., description="Y or N")
     cnt_children: int = Field(..., description="Number of children")
@@ -168,7 +170,7 @@ class ApplicantRequest(BaseModel):
     name_type_suite: Optional[str] = Field(None, description="Who accompanies applicant")
     name_income_type: str = Field(..., description="Income source type")
     name_education_type: str = Field(..., description="Highest education level")
-    name_family_status: str = Field(..., description="Marital status")
+    name_family_status: Optional[str] = Field(None, description="Deprecated, ignored by the model")
     name_housing_type: str = Field(..., description="Housing situation")
 
     # Regional
@@ -246,7 +248,6 @@ class ApplicantRequest(BaseModel):
         json_schema_extra={
             "example": {
                 "name_contract_type": "Cash loans",
-                "code_gender": "M",
                 "flag_own_car": "N",
                 "flag_own_realty": "Y",
                 "cnt_children": 0,
@@ -256,7 +257,6 @@ class ApplicantRequest(BaseModel):
                 "amt_goods_price": 406597.5,
                 "name_income_type": "Working",
                 "name_education_type": "Secondary / secondary special",
-                "name_family_status": "Single / not married",
                 "name_housing_type": "House / apartment",
                 "region_population_relative": 0.018850,
                 "days_birth": -9461,
